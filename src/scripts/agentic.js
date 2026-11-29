@@ -1,4 +1,4 @@
-/* Vendored from InstaLanding design system "Agentic" (agentic@1.0.0): component script (art engine, marquee, header menu, accordions). */
+/* Vendored from InstaLanding design system "Agentic" (agentic@1.0.0): component script (art engine, marquee, header menu, accordions). The ridge, petal and flow art kinds are removed: nothing on the site uses them. */
 (function () {
   'use strict';
   /* Agentic components, no libraries. The generative art engine paints every
@@ -21,7 +21,6 @@ const PAL={
 };
 PAL._stone={ramp:['#050505','#1f1c19','#5a544c','#a59d90','#e6dfd2','#ffffff'],acc:'#ffffff'};for(const k in PAL){const p=PAL[k];p.lut=mkLut(p.ramp);p.a=hex(p.acc)}
 const lut=(p,t,o,i)=>{const k=(clamp(t)*255|0)*3;o[i]=p.lut[k];o[i+1]=p.lut[k+1];o[i+2]=p.lut[k+2]};
-const rampCss=(p,t,a=1)=>{const k=(clamp(t)*255|0)*3;return`rgba(${p.lut[k]},${p.lut[k+1]},${p.lut[k+2]},${a})`};
 const L=(()=>{const v=[-.48,-.58,.66],m=Math.hypot(...v);return v.map(x=>x/m)})();
 const HV=(()=>{const v=[L[0],L[1],L[2]+1],m=Math.hypot(...v);return v.map(x=>x/m)})();
 
@@ -55,18 +54,7 @@ const ART={
    const[u,v]=rot(X,Y),e=1-(u/A)**2-(v/B)**2,a=clamp(e*m*.12);if(a<=0)return;
    const dl=nx*L[0]+ny*L[1]+nz*L[2],wr=clamp((dl+.18)/1.18),sp=Math.pow(clamp(nx*HV[0]+ny*HV[1]+nz*HV[2]),38),rim=Math.pow(clamp(1-nz),3)*clamp(nx*.75+ny*.35+.35),occ=clamp(.35+.65*sstep(-.4,.6,-v/B+.2));
    const vein=Math.pow(1-Math.abs(Math.sin((u*.8+v*.5)/m*8+fbm(n,X/m*2.5+vs,Y/m*2.5,4)*6)),30),c=[0,0,0];lut(M,(.04+.9*wr*wr)*(.55+.45*occ),c,0);
-   for(let i=0;i<3;i++){const val=c[i]*(1-.18*vein)+255*sp*.32+p.a[i]*rim*.9+(p.lut[(.75*255|0)*3+i])*rim*.25;o[i]+=(val-o[i])*a}})},
- /* sound-wave ridgelines with depth fog and a glowing horizon row */
- ridge(x,w,h,r,n,p){const sky=x.createLinearGradient(0,0,0,h);sky.addColorStop(0,rampCss(p,p.light?.8:.02));sky.addColorStop(.6,rampCss(p,p.light?.92:.1));sky.addColorStop(1,rampCss(p,p.light?.85:.03));x.fillStyle=sky;x.fillRect(0,0,w,h);
-  const rows=Math.max(26,Math.min(64,h/10|0)),sp=h/(rows+8),amp=sp*11,hl=rows*.58|0;for(let i=0;i<rows;i++){const y0=sp*(i+7),pts=[];for(let X=-4;X<=w+4;X+=2.5){const e=Math.exp(-Math.pow((X-w/2)/(w*.23),2));const v=Math.max(0,n(X*.011,i*.33)+n(X*.034,i*.6)*.35+.1)*e;pts.push(X,y0-v*amp)}
-   const depth=i/rows;x.beginPath();x.moveTo(-4,h);for(let k=0;k<pts.length;k+=2)x.lineTo(pts[k],pts[k+1]);x.lineTo(w+4,h);x.closePath();const fg=x.createLinearGradient(0,y0-amp,0,y0+sp*3);fg.addColorStop(0,rampCss(p,p.light?.9:.06));fg.addColorStop(1,rampCss(p,p.light?.86:.015));x.fillStyle=fg;x.fill();
-   x.beginPath();for(let k=0;k<pts.length;k+=2)k?x.lineTo(pts[k],pts[k+1]):x.moveTo(pts[k],pts[k+1]);const sg=x.createLinearGradient(0,0,w,0);const hi=i==hl;sg.addColorStop(0,rampCss(p,p.light?.4:.25,0));sg.addColorStop(.5,hi?p.acc:rampCss(p,p.light?.08:.98,.5+.5*depth));sg.addColorStop(1,rampCss(p,p.light?.4:.25,0));x.strokeStyle=sg;x.lineWidth=hi?1.8:1+depth*.6;x.shadowColor=hi?p.acc:rampCss(p,.9,.5);x.shadowBlur=hi?18:(p.light?0:4);x.stroke();x.shadowBlur=0}},
- /* plotted rose curves with additive glow */
- petal(x,w,h,r,n,p){const cx=w/2,cy=h/2,M=Math.min(w,h)*.46,k=3+(r()*5|0),J=180;const g=x.createRadialGradient(cx,cy,0,cx,cy,M*1.3);g.addColorStop(0,rampCss(p,p.light?.97:.16));g.addColorStop(1,rampCss(p,p.light?.8:.01));x.fillStyle=g;x.fillRect(0,0,w,h);x.globalCompositeOperation=p.light?'multiply':'lighter';x.lineWidth=.55;
-  for(let j=0;j<J;j++){const s=.12+.88*(j/J),rot=j*.0105;x.beginPath();for(let a=0;a<=TAU+.015;a+=.015){const rr=M*s*(.22+.78*Math.abs(Math.cos(k*a/2)))*(1+n(Math.cos(a)*1.2,Math.sin(a)*1.2+j*.012)*.14);const X=cx+Math.cos(a+rot)*rr,Y=cy+Math.sin(a+rot)*rr;a?x.lineTo(X,Y):x.moveTo(X,Y)}const ac=j%30==0;x.strokeStyle=ac?p.acc:rampCss(p,p.light?.25+.35*(j/J):.45+.5*(j/J),p.light?.35:.22);x.globalAlpha=ac?.8:1;x.stroke()}x.globalAlpha=1;x.globalCompositeOperation='source-over'},
- /* flow field with additive light trails */
- flow(x,w,h,r,n,p){const g=x.createLinearGradient(0,0,w,h);g.addColorStop(0,rampCss(p,p.light?.9:.06));g.addColorStop(1,rampCss(p,p.light?.78:.01));x.fillStyle=g;x.fillRect(0,0,w,h);const N=Math.min(2600,w*h/150|0),sc=.0021*(.7+r()*.6);x.globalCompositeOperation=p.light?'multiply':'lighter';x.lineWidth=.55;
-  for(let i=0;i<N;i++){let X=r()*w,Y=r()*h;const t=.5+.5*n(X*.002+9,Y*.002);x.beginPath();x.moveTo(X,Y);for(let s=0;s<110;s++){const a=fbm(n,X*sc,Y*sc,2)*TAU*1.5;X+=Math.cos(a)*2;Y+=Math.sin(a)*2;x.lineTo(X,Y)}const ac=i%53==0;x.strokeStyle=ac?p.acc:rampCss(p,p.light?.2+.3*t:.4+.55*t,p.light?.22:.13);x.stroke()}x.globalCompositeOperation='source-over'}
+   for(let i=0;i<3;i++){const val=c[i]*(1-.18*vein)+255*sp*.32+p.a[i]*rim*.9+(p.lut[(.75*255|0)*3+i])*rim*.25;o[i]+=(val-o[i])*a}})}
 };
 /* finishing: vignette + film grain from a shared tile */
 let grainTile=null;const grain=()=>{if(grainTile)return grainTile;const c=document.createElement('canvas');c.width=c.height=192;const g=c.getContext('2d'),im=g.createImageData(192,192),r=R(99);for(let i=0;i<im.data.length;i+=4){const v=r()*255;im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}g.putImageData(im,0,0);return grainTile=c};

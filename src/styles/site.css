@@ -1,4 +1,4 @@
-/* Site-only rules for pieces the Agentic system doesn't ship (heatmap, language bar, ledger).
+/* Site-only rules for pieces the Agentic system doesn't ship (the Sienna showcase).
    Tokens only: no new colours, radii or easings. Prefix lp- keeps them apart from ag-. */
 
 body {
@@ -17,233 +17,151 @@ html {
   }
 }
 
-/* Project cards: blurb and live stats under the system's name / kind / year row */
-.ag .lp-project-blurb {
-  margin-top: 10px;
-  max-width: 62ch;
-  color: var(--ag-muted);
-  font-size: var(--ag-small);
+/* The hero wordmark sits at z-index 60, above the header (50): lift the open mobile menu over it */
+.ag .ag-site-header.ag-is-open {
+  z-index: 61;
 }
 
-.ag .lp-project-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 16px;
-  margin-top: 12px;
-  color: var(--ag-muted);
-  font-size: var(--ag-label);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+/* Sienna showcase: one dark frame, inset like the hero, with the real screenshot edge to edge on top */
+.ag .lp-sienna {
+  padding-block: var(--ag-space) calc(var(--ag-space) * 0.8);
 }
 
-/* Stars / forks / followers / repos, in the figures tile */
-.ag .lp-ledger {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-  margin: auto 0 0;
-  padding-top: 18px;
-  border-top: var(--ag-hairline) solid var(--ag-line);
-}
-
-.ag .lp-ledger dt {
-  color: var(--ag-muted);
-  font-size: var(--ag-label);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ag .lp-ledger dd {
-  margin: 4px 0 0;
-  font-family: var(--ag-font-display);
-  font-size: var(--ag-card);
-  font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1;
-}
-
-/* Activity panel: a dark frame inset like the system's panels */
-.ag .lp-activity {
-  padding: 0 var(--ag-frame) var(--ag-frame);
-}
-
-.ag .lp-panel {
-  padding: clamp(24px, 4vw, 64px);
+.ag .lp-show {
+  margin-inline: var(--ag-frame);
+  overflow: hidden;
   border-radius: var(--ag-r-xl);
   background: var(--ag-panel);
   color: var(--ag-on-panel);
 }
 
-.ag .lp-panel-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
-  gap: 24px 48px;
-  align-items: end;
-  margin-bottom: clamp(32px, 5vw, 64px);
+/* The system's focus ring is ink, which vanishes on the panel */
+.ag .lp-show :focus-visible {
+  outline-color: var(--ag-on-panel);
 }
 
-.ag .lp-panel-lede {
+/* Holds the 1280:602 frame before the image arrives, so nothing jumps */
+.ag .lp-show-shot {
+  position: relative;
+  aspect-ratio: 1280 / 602;
+  background: var(--ag-panel);
+}
+
+.ag .lp-show-shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ag .lp-show-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 48px clamp(32px, 6vw, 96px);
+  padding: clamp(28px, 4.4vw, 68px) clamp(20px, 3.4vw, 52px);
+}
+
+.ag .lp-show-text {
+  max-width: 34ch;
+  font-family: var(--ag-font-display);
+  font-size: var(--ag-card);
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  line-height: 1.2;
+}
+
+.ag .lp-show-text .ag-it {
+  font-size: 1.08em;
+  color: var(--ag-accent);
+}
+
+.ag .lp-show-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px 30px;
+  margin-top: clamp(28px, 3.4vw, 48px);
+}
+
+.ag .lp-show-src {
+  font-size: var(--ag-small);
+  font-weight: 500;
+}
+
+.ag .lp-show-install {
   color: var(--ag-panel-muted);
   font-size: var(--ag-small);
 }
 
-.ag .lp-panel-h {
+.ag .lp-show-install a {
+  color: var(--ag-on-panel);
+}
+
+.ag .lp-show-h {
   margin-bottom: 16px;
   color: var(--ag-panel-muted);
-  font-size: var(--ag-label);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-/* Heatmap: 53 weeks as columns, 7 days as rows */
-.ag .lp-heat-scroll {
-  overflow-x: auto;
-  padding-bottom: 6px;
+.ag .lp-show-code {
+  margin: 12px 0 18px;
+  padding: 14px 16px;
+  border-radius: var(--ag-r-md);
+  background: color-mix(in oklab, var(--ag-on-panel) 6%, transparent);
+  box-shadow: inset 0 0 0 var(--ag-hairline) var(--ag-panel-line);
+  color: var(--ag-on-panel);
+  font-family: var(--ag-font-mono);
+  font-size: 13px;
+  line-height: 1.7;
+  /* Wrap the long tap line instead of scrolling: copying still gives the original two lines */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
-.ag .lp-heat {
-  --cell: clamp(10px, 1.3vw, 18px);
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
-  gap: 3px;
-  min-width: 640px;
-}
-
-.ag .lp-heat-week {
-  display: grid;
-  grid-template-rows: repeat(7, 1fr);
-  gap: 3px;
-}
-
-.ag .lp-cell {
+/* One block per command, with a hanging indent so a wrapped line reads as a continuation */
+.ag .lp-show-code span {
   display: block;
-  aspect-ratio: 1;
-  min-height: 9px;
-  border-radius: 3px;
-  background: var(--ag-panel-line);
+  padding-left: 2ch;
+  text-indent: -2ch;
 }
 
-.ag .lp-l1 { background: color-mix(in oklab, var(--ag-accent) 28%, var(--ag-panel)); }
-.ag .lp-l2 { background: color-mix(in oklab, var(--ag-accent) 52%, var(--ag-panel)); }
-.ag .lp-l3 { background: color-mix(in oklab, var(--ag-accent) 76%, var(--ag-panel)); }
-.ag .lp-l4 { background: var(--ag-accent); }
-
-.ag .lp-heat-key {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  margin-top: 14px;
-  color: var(--ag-panel-muted);
-  font-size: var(--ag-label);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.ag .lp-heat-key .lp-cell {
-  width: 12px;
-  min-height: 0;
-}
-
-.ag .lp-heat-key .lp-l0 { margin-left: 6px; }
-.ag .lp-heat-key .lp-l4 { margin-right: 6px; }
-
-.ag .lp-panel-cols {
+.ag .lp-show-spec {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 40px clamp(32px, 6vw, 96px);
-  margin-top: clamp(40px, 6vw, 88px);
-  padding-top: clamp(28px, 4vw, 48px);
+  gap: 16px 24px;
+  margin: 28px 0 0;
+  padding-top: 22px;
   border-top: var(--ag-hairline) solid var(--ag-panel-line);
 }
 
-/* Languages: one lime ramp, never the per-language brand colours */
-.ag .lp-langbar {
-  display: flex;
-  gap: 3px;
-  height: 14px;
-  overflow: hidden;
-  border-radius: var(--ag-r-pill);
-}
-
-.ag .lp-langbar span,
-.ag .lp-langs i {
-  background: color-mix(in oklab, var(--ag-accent) var(--tone), var(--ag-panel-muted));
-}
-
-.ag .lp-langs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 24px;
-  margin-top: 22px;
-  font-size: var(--ag-small);
-  font-weight: 500;
-}
-
-.ag .lp-langs li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.ag .lp-langs i {
-  width: 10px;
-  height: 10px;
-  flex: none;
-  border-radius: 50%;
-}
-
-.ag .lp-langs li span:last-child {
-  margin-left: auto;
+.ag .lp-show-spec dt {
   color: var(--ag-panel-muted);
 }
 
-/* Recent pushes: a hairline list */
-.ag .lp-recent li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: 18px;
-  align-items: baseline;
-  padding-block: 14px;
-  border-top: var(--ag-hairline) solid var(--ag-panel-line);
+.ag .lp-show-spec dd {
+  margin: 4px 0 0;
+  color: var(--ag-on-panel);
   font-family: var(--ag-font-display);
-  font-size: var(--ag-item);
+  font-size: 19px;
   font-weight: 600;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
 }
 
-.ag .lp-recent li:last-child {
-  border-bottom: var(--ag-hairline) solid var(--ag-panel-line);
-}
-
-.ag .lp-recent .ag-mono {
+.ag .lp-show-note {
+  padding: 18px clamp(20px, 3.4vw, 52px) 22px;
+  border-top: var(--ag-hairline) solid var(--ag-panel-line);
   color: var(--ag-panel-muted);
-  font-size: var(--ag-label);
-  font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-@media (max-width: 760px) {
-  .ag .lp-panel-head,
-  .ag .lp-panel-cols {
+@media (max-width: 860px) {
+  .ag .lp-show-body {
     grid-template-columns: 1fr;
   }
+}
 
-  .ag .lp-ledger {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ag .lp-recent li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .ag .lp-recent li span:nth-of-type(1) {
+/* On phones the screenshot is too short to carry the caption chip without hiding the scene */
+@media (max-width: 559.98px) {
+  .ag .lp-show-shot figcaption {
     display: none;
   }
 }

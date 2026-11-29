@@ -1,40 +1,28 @@
 {
-  "fetchedAt": "2026-11-28T14:12:53.470Z",
+  "fetchedAt": "2026-11-29T14:15:32.253Z",
   "login": "lajoonpark",
   "createdAt": "2026-03-27T22:43:25Z",
   "followers": 0,
-  "publicRepos": 7,
-  "stars": 3,
+  "publicRepos": 6,
+  "stars": 2,
   "forks": 0,
-  "releases": 10,
+  "releases": 0,
   "languages": [
-    {
-      "name": "Swift",
-      "bytes": 279928
-    },
     {
       "name": "TypeScript",
       "bytes": 125722
     },
     {
       "name": "JavaScript",
-      "bytes": 100310
+      "bytes": 77855
     },
     {
       "name": "CSS",
-      "bytes": 79412
-    },
-    {
-      "name": "HTML",
-      "bytes": 48415
+      "bytes": 48974
     },
     {
       "name": "Astro",
       "bytes": 13934
-    },
-    {
-      "name": "Shell",
-      "bytes": 4564
     },
     {
       "name": "Dockerfile",
@@ -42,49 +30,12 @@
     }
   ],
   "contributions": {
-    "total": 122,
-    "commits": 61,
-    "pullRequests": 47,
-    "issues": 5,
+    "total": 70,
+    "commits": 18,
+    "pullRequests": 44,
+    "issues": 0,
     "reviews": 0,
     "weeks": [
-      [
-        {
-          "date": "2025-11-23",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-24",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-25",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-26",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-27",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-28",
-          "count": 0,
-          "level": 0
-        },
-        {
-          "date": "2025-11-29",
-          "count": 0,
-          "level": 0
-        }
-      ],
       [
         {
           "date": "2025-11-30",
@@ -1472,8 +1423,8 @@
         },
         {
           "date": "2026-08-19",
-          "count": 2,
-          "level": 1
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-08-20",
@@ -1726,35 +1677,35 @@
         },
         {
           "date": "2026-10-06",
-          "count": 14,
-          "level": 4
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-07",
-          "count": 3,
-          "level": 1
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-08",
-          "count": 12,
-          "level": 4
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-09",
-          "count": 4,
-          "level": 2
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-10",
-          "count": 1,
-          "level": 1
+          "count": 0,
+          "level": 0
         }
       ],
       [
         {
           "date": "2026-10-11",
-          "count": 7,
-          "level": 3
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-12",
@@ -1763,13 +1714,13 @@
         },
         {
           "date": "2026-10-13",
-          "count": 4,
-          "level": 2
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-14",
-          "count": 1,
-          "level": 1
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-15",
@@ -1783,8 +1734,8 @@
         },
         {
           "date": "2026-10-17",
-          "count": 2,
-          "level": 1
+          "count": 0,
+          "level": 0
         }
       ],
       [
@@ -1800,8 +1751,8 @@
         },
         {
           "date": "2026-10-20",
-          "count": 2,
-          "level": 1
+          "count": 0,
+          "level": 0
         },
         {
           "date": "2026-10-21",
@@ -2008,6 +1959,13 @@
           "count": 2,
           "level": 1
         }
+      ],
+      [
+        {
+          "date": "2026-11-29",
+          "count": 0,
+          "level": 0
+        }
       ]
     ]
   },
@@ -2016,10 +1974,10 @@
       "name": "Sienna",
       "description": null,
       "url": "https://github.com/lajoonpark/Sienna",
-      "homepage": "https://sienna-gamma.vercel.app",
+      "homepage": "sienna.lajoonpark.com",
       "stars": 1,
       "forks": 0,
-      "pushedAt": "2026-11-28T06:50:01Z",
+      "pushedAt": "2026-11-29T06:24:04Z",
       "language": null,
       "release": null,
       "releaseCount": 0
@@ -2028,10 +1986,10 @@
       "name": "lajoonpark.com",
       "description": null,
       "url": "https://github.com/lajoonpark/lajoonpark.com",
-      "homepage": "https://lajoonpark-com.vercel.app",
+      "homepage": "lajoonpark.com",
       "stars": 0,
       "forks": 0,
-      "pushedAt": "2026-11-27T15:05:16Z",
+      "pushedAt": "2026-11-28T14:12:55Z",
       "language": "CSS",
       "release": null,
       "releaseCount": 0
@@ -2071,21 +2029,6 @@
       "language": null,
       "release": null,
       "releaseCount": 0
-    },
-    {
-      "name": "Wren",
-      "description": null,
-      "url": "https://github.com/lajoonpark/Wren",
-      "homepage": null,
-      "stars": 1,
-      "forks": 0,
-      "pushedAt": "2026-10-30T06:30:06Z",
-      "language": "Swift",
-      "release": {
-        "tag": "v2.6.0",
-        "publishedAt": "2026-10-20T06:59:08Z"
-      },
-      "releaseCount": 10
     },
     {
       "name": "Gamble",

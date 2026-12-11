@@ -153,6 +153,10 @@ html {
   color: var(--ag-panel-muted);
 }
 
+.ag .ag-foot-mark {
+  padding-bottom: 0.18em;
+}
+
 @media (max-width: 860px) {
   .ag .lp-show-body {
     grid-template-columns: 1fr;

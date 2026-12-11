@@ -88,15 +88,15 @@ const year = new Date().getUTCFullYear();
             </p>
             <div class="lp-show-actions">
               <a class="ag-btn ag-btn--light" href={sienna.url}>Open the shop<span class="ag-sr"> at sienna.lajoonpark.com</span></a>
-              <a class="ag-link ag-link--under lp-show-src" href={sienna.repo}>Source on GitHub</a>
+              <a class="ag-link ag-link--under lp-show-src" href={sienna.sourceBranch}>Source on GitHub</a>
             </div>
           </div>
 
           <div class="lp-show-install" id="install">
             <h3 class="lp-show-h ag-mono">Install</h3>
-            <p>On macOS, with Homebrew:</p>
-            <pre class="lp-show-code"><code>{sienna.brew.map((line) => <span>{line}</span>)}</code></pre>
-            <p>Unsigned builds for macOS, Windows and Linux are on <a class="ag-link ag-link--under" href={sienna.releases}>GitHub Releases</a>.</p>
+            <p>Sienna only runs from source for now. With Node.js 22.12 or newer:</p>
+            <pre class="lp-show-code"><code>{sienna.source.map((line) => <span>{line}</span>)}</code></pre>
+            <p>Homebrew and release downloads aren’t available yet; the app currently lives on the <code>dev</code> branch.</p>
             <dl class="lp-show-spec">
               {sienna.specs.map((s) => (
                 <div><dt class="ag-mono">{s.label}</dt><dd>{s.value}</dd></div>

@@ -5,9 +5,14 @@ export const sienna = {
   name: 'Sienna',
   url: 'https://sienna.lajoonpark.com',
   repo: 'https://github.com/lajoonpark/Sienna',
-  releases: 'https://github.com/lajoonpark/Sienna/releases',
+  sourceBranch: 'https://github.com/lajoonpark/Sienna/tree/dev',
   tagline: 'A free, open-source YouTube Music app where your music lives in a hand-painted 3D record shop.',
-  brew: ['brew tap lajoonpark/sienna https://github.com/lajoonpark/Sienna', 'brew install --cask sienna'],
+  source: [
+    'git clone --branch dev https://github.com/lajoonpark/Sienna.git',
+    'cd Sienna/app',
+    'npm install',
+    'npm run dev',
+  ],
   specs: [
     { label: 'Price', value: 'Free' },
     { label: 'License', value: 'MIT' },

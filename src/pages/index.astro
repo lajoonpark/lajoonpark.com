@@ -1,0 +1,127 @@
+---
+import Base from '../layouts/Base.astro';
+import { site } from '../data/site';
+import { sienna } from '../data/sienna';
+
+const year = new Date().getUTCFullYear();
+---
+
+<Base title={`${site.name} — ${site.role}`} description={`${site.lede} ${site.ledeMuted}`}>
+  <header class="ag-site-header">
+    <a class="ag-logo" href="#top">{site.name}</a>
+    <nav class="ag-nav" id="ag-site-nav" aria-label="Main">
+      <a class="ag-link" href="#sienna">Sienna</a>
+      <a class="ag-link" href="#install">Install</a>
+      <a class="ag-link" href="#contact">Contact</a>
+    </nav>
+    <div class="ag-header-end">
+      <a class="ag-btn ag-btn--sm" href={sienna.url}>Open Sienna</a>
+      <button class="ag-menu-btn" type="button" aria-expanded="false" aria-controls="ag-site-nav"
+        ><span class="ag-menu-lines" aria-hidden="true"></span><span class="ag-sr">Menu</span></button
+      >
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="ag-hero">
+      <div class="ag-hero-frame">
+        <div class="ag-hero-photo">
+          <canvas class="ag-art ag-hero-base" data-ag-art="silk" data-ag-pal="night" data-ag-seed="7" data-ag-gain=".55" data-ag-scale=".5" role="img" aria-label="Dark satin surface catching a soft light"></canvas>
+          <canvas class="ag-art" data-ag-art="none" data-ag-seed="7" data-ag-live aria-hidden="true"></canvas>
+        </div>
+        <div class="ag-hero-shade" aria-hidden="true"></div>
+        <div class="ag-grain" aria-hidden="true"></div>
+      </div>
+      <div class="ag-hero-inner">
+        <div class="ag-hero-top">
+          <p class="ag-wordmark" style={`--ag-len:${site.name.length}`}>{site.name}</p>
+          <p class="ag-hero-studio">{site.role} <span class="ag-it">’{String(year).slice(2)}</span></p>
+        </div>
+        <div class="ag-hero-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        <div class="ag-hero-bottom">
+          <h1 class="ag-hero-lede">{site.lede} <span>{site.ledeMuted}</span></h1>
+          <ul class="ag-hero-list">
+            <li><span>01</span>{sienna.name}</li>
+          </ul>
+          <div class="ag-person">
+            <div class="ag-person-photo">
+              <canvas class="ag-art" data-ag-art="bust" data-ag-pal="bone" data-ag-seed="21" role="img" aria-label="Polished stone head sculpture, generated in code"></canvas>
+            </div>
+            <div class="ag-person-body">
+              <p class="ag-person-role">{site.role} <span>Building {sienna.name}</span></p>
+              <p class="ag-person-name">{site.name}</p>
+              <a class="ag-btn ag-btn--sm" href={`mailto:${site.email}`}>Say hello</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="lp-sienna" id="sienna" aria-labelledby="sienna-title">
+      <div class="ag-sec-head ag-wrap">
+        <div>
+          <span class="ag-mono ag-sec-tag">Now building</span>
+          <h2 class="ag-title ag-dot" id="sienna-title">Si<span class="ag-it">enna</span></h2>
+        </div>
+        <p class="ag-sec-lede">{sienna.tagline}</p>
+      </div>
+
+      <div class="lp-show">
+        <figure class="lp-show-shot">
+          <img
+            src={sienna.shot.src}
+            width={sienna.shot.width}
+            height={sienna.shot.height}
+            alt={sienna.shot.alt}
+            loading="lazy"
+            decoding="async"
+          />
+          <figcaption class="ag-project-chip ag-mono">A real frame · dusk, on the walk in</figcaption>
+        </figure>
+
+        <div class="lp-show-body">
+          <div class="lp-show-story">
+            <p class="lp-show-text">
+              You walk down a Tuscan alley and into the shop, where your YouTube Music shelves are <span class="ag-it">racks of records</span>.
+              Pick one up and its vinyl flies out of the sleeve and lands on a little suitcase record player.
+              The sky outside follows your real clock, and the lanterns come on <span class="ag-it">one by one</span> at dusk.
+            </p>
+            <div class="lp-show-actions">
+              <a class="ag-btn ag-btn--light" href={sienna.url}>Open the shop<span class="ag-sr"> at sienna.lajoonpark.com</span></a>
+              <a class="ag-link ag-link--under lp-show-src" href={sienna.sourceBranch}>Source on GitHub</a>
+            </div>
+          </div>
+
+          <div class="lp-show-install" id="install">
+            <h3 class="lp-show-h ag-mono">Install</h3>
+            <p>Sienna only runs from source for now. With Node.js 22.12 or newer:</p>
+            <pre class="lp-show-code"><code>{sienna.source.map((line) => <span>{line}</span>)}</code></pre>
+            <p>Homebrew and release downloads aren’t available yet; the app currently lives on the <code>dev</code> branch.</p>
+            <dl class="lp-show-spec">
+              {sienna.specs.map((s) => (
+                <div><dt class="ag-mono">{s.label}</dt><dd>{s.value}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+
+        <p class="lp-show-note ag-mono">{sienna.disclaimer}</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="ag-site-footer" id="contact">
+    <div class="ag-foot-top ag-wrap">
+      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Say hello</p><a class="ag-foot-big ag-link" href={`mailto:${site.email}`}>{site.email}</a></div>
+      <nav class="ag-foot-col" aria-label="Footer"><p class="ag-foot-h ag-mono">Pages</p><a class="ag-link" href="#sienna">Sienna</a><a class="ag-link" href="#install">Install</a></nav>
+      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Project</p><a class="ag-link" href={sienna.url}>{sienna.name}</a></div>
+      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Elsewhere</p><a class="ag-link" href={site.github}>GitHub</a></div>
+    </div>
+    <div class="ag-foot-mark-wrap"><p class="ag-foot-mark" style={`--ag-len:${site.name.length}`}>{site.name}</p></div>
+    <div class="ag-foot-bottom ag-wrap">
+      <p>© {year} {site.name}</p>
+      <p class="ag-mono">Hero art generated in code</p>
+      <a class="ag-link" href={site.sourceRepo}>Source</a>
+    </div>
+  </footer>
+</Base>

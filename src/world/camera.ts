@@ -1,5 +1,5 @@
 // The bird: where it is and what it's looking at, at any place in the flight.
-import { projectStart, READ } from './flight.ts';
+import { momentAt, projectStart, READ } from './flight.ts';
 import { fovFor, half, leadScale, type Screen, type View } from './framing.ts';
 import { clamp, keyed, path, ramp, steady, type Vec3 } from './math.ts';
 
@@ -18,12 +18,13 @@ export const home = (screen: Screen): Vec3 => [0, 0, STOP_Z - GAP * leadScale(sc
 
 // [when, x, y, z] from each site, in screens from the project's start. x swaps sides at every other site.
 const PASS = [
-  [0, 0, 6, 84],
-  [0.55, -6, 3.2, 62],
+  [0, 0, 5, 99],
+  [0.15, -2, 5.2, 93],
+  [0.55, -6, 3.2, 64],
   [READ, 0, 13.5, 36],
   [READ + 0.15, 0, 13.1, 34.5],
-  [2, 5, 4.5, 8],
-  [2.4, 2, 3.4, -10],
+  [2, 5, 4.2, 7],
+  [2.4, 2.5, 3.2, -5], // slower from here to the end: the world's holding you back
 ] as const;
 
 // Where the horizon sits, from -1 at the bottom of the screen to 1 at the top. It's the same on every screen.
@@ -64,7 +65,7 @@ const HORIZON = [
 
 /** How much it leans: into the turn, and never where there are words to read. */
 function bankAt(p: number, eyeAt: (p: number) => Vec3): number {
-  const e = 0.09;
+  const e = 0.15;
   const turning = (eyeAt(p + e)[0] + eyeAt(p - e)[0] - 2 * eyeAt(p)[0]) / (e * e);
   let free = ramp(0, 1, p) * (1 - ramp(STOP, STOP + 0.9, p));
   for (let k = 0; k < 5; k++) {
@@ -76,7 +77,7 @@ function bankAt(p: number, eyeAt: (p: number) => Vec3): number {
 
 export function viewAt(p: number, screen: Screen): View {
   const eyeAt = eyePath(screen), eye = eyeAt(p);
-  const fov = fovFor(screen);
+  const fov = fovFor(screen) + momentAt(p).widen; // the horizon stays put while everything else rushes away from it
   const down = Math.atan(keyed(HORIZON, p) * half(fov));
   const across = Math.atan2(-eye[0], 90 * leadScale(screen)); // roughly towards the figure
   const aim: Vec3 = [

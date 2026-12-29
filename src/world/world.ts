@@ -4,9 +4,10 @@ import { viewAt } from './camera.ts';
 import { figureAt, walkedTo } from './figure/chase.ts';
 import { Figure } from './figure/figure.ts';
 import { momentAt } from './flight.ts';
-import { half, type Screen } from './framing.ts';
+import { half, leadScale, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
 import { air, Shell } from './shell.ts';
+import { warp } from './warp.ts';
 
 /** Everything you can see. It draws any place in the flight, and remembers nothing between one picture and the next. */
 export class World {
@@ -54,6 +55,10 @@ export class World {
     camera.updateMatrixWorld();
     camera.getWorldDirection(this.way);
     air.uEye.value.copy(camera.position);
+    warp.uEyeZ.value = view.eye[2];
+    warp.uPull.value = moment.pull;
+    warp.uBend.value = moment.bend;
+    warp.uReach.value = leadScale(this.screen);
 
     const { spot } = figureAt(p, this.screen);
     this.figure.update(moment, spot, time);

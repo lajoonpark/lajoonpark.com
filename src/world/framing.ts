@@ -28,7 +28,7 @@ export function fovFor({ width, height }: Screen): number {
 export const closer = (screen: Screen) => half(BASE_FOV) / half(fovFor(screen));
 
 /** How much closer the figure walks on narrow or short windows, so it never gets too small to find. */
-export const leadScale = (screen: Screen) => closer(screen) * Math.min(1, screen.height / 710);
+export const leadScale = (screen: Screen) => closer(screen) * Math.min(1, screen.height / 900);
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];

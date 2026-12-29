@@ -6,6 +6,7 @@ import type { Moment } from './flight.ts';
 import { ramp } from './math.ts';
 import { paint } from './paint.ts';
 import { AIR, air, FINISH } from './shell.ts';
+import { WARP, warp } from './warp.ts';
 
 /** How high the snow is. It repeats with every project, and lies flat where the flight opens and where it ends. */
 export function heightAt(x: number, z: number): number {
@@ -84,6 +85,7 @@ export class Ground {
   constructor(renderer: WebGLRenderer, shade: Shade) {
     this.uniforms = {
       ...air,
+      ...warp,
       ...shade,
       uSite: { value: 0 },
       uWalked: { value: 0 },
@@ -106,13 +108,17 @@ export class Ground {
         uniforms: this.uniforms,
         vertexShader: /* glsl */ `
           ${HEIGHT}
+          ${WARP}
           uniform float uSite;
-          varying vec3 vAt;
-          varying vec2 vSlope;
+          varying vec2 vSnow; // where it is on the snow, before any stretching
+          varying vec3 vAt; // where it's drawn
+          varying vec3 vSlope; // and how much longer it's been pulled
+          vec3 placed(vec2 p) { return warp(vec3(p.x, heightAt(p), p.y)); }
           void main() {
-            vec2 p = vec2(position.x, position.z + uSite);
-            vAt = vec3(p.x, heightAt(p), p.y);
-            vSlope = vec2(heightAt(p + vec2(.2, 0)) - heightAt(p - vec2(.2, 0)), heightAt(p + vec2(0, .2)) - heightAt(p - vec2(0, .2))) / .4;
+            vSnow = vec2(position.x, position.z + uSite);
+            vAt = placed(vSnow);
+            vec3 right = placed(vSnow + vec2(.3, 0)) - vAt, back = placed(vSnow + vec2(0, .3)) - vAt;
+            vSlope = vec3(right.y / right.x, back.y / back.z, back.z / .3);
             gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
           }`,
         fragmentShader: /* glsl */ `
@@ -120,16 +126,24 @@ export class Ground {
           ${TRAIL}
           ${SHADE}
           uniform sampler2D uRipples, uPrints;
-          uniform float uWalked;
-          varying vec3 vAt;
-          varying vec2 vSlope;
+          uniform float uWalked, uReach;
+          varying vec2 vSnow;
+          varying vec3 vAt, vSlope;
+          const float WRINKLE = 1.8;
           vec2 ripple(vec2 p, float size, float deep) { return (texture(uRipples, p / size).xy - .5) * 20. * deep / size; }
           void main() {
-            vec2 p = vAt.xz;
-            vec2 slope = vSlope + ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55);
+            vec2 p = vSnow;
+            vec2 slope = ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55);
             vec4 print = texture(uPrints, vec2(p.x - trailAt(p.y) + .5, p.y / 1.5));
             float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
             slope += (print.xy - .5) * 6. * walked;
+            slope = vSlope.xy + slope / vec2(1., vSlope.z); // pulled flat, along with the snow
+            // Pulled tight, it wrinkles like cloth, and every wrinkle runs to the figure.
+            vec2 off = vAt.xz - uFeet.xz;
+            float far = length(off) + .01;
+            float fold = texture(uRipples, vec2(far / 210., atan(off.x, off.y) * 6.5)).y - .5;
+            float tight = (vSlope.z - 1.) * smoothstep(8., 50., (uEye.z - vAt.z) / uReach) * smoothstep(-15., 5., off.y);
+            slope += vec2(off.y, -off.x) / far * fold * tight * WRINKLE;
             float dark = max(print.z * walked, shadeAt(vAt));
             float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.) * (1. - dark);
             gl_FragColor = vec4(mist(SKYLIGHT * (1. - .12 * dark) + SUNLIGHT * sun, vAt), 1.);

@@ -9,7 +9,7 @@ test('the steps add up', () => expect(STEPS.reduce((n, [, s]) => n + s, 0)).toBe
 test('each stretch is stronger than the last', () => {
   const peak = (key: 'pull' | 'widen' | 'bend') =>
     FIVE.map((k) => Math.max(...range(projectStart(k) + 1.3, projectStart(k) + 3, 0.02).map((p) => momentAt(p)[key])));
-  expect(peak('pull')).toEqual([0.15, 0.45, 0.9, 1.4, 2.2].map((v) => expect.closeTo(v, 1)));
+  expect(peak('pull')).toEqual([0.15, 0.5, 1.1, 1.8, 2.7].map((v) => expect.closeTo(v, 1)));
   expect(peak('bend')).toEqual([0, 0, 0, 0.5, 1].map((v) => expect.closeTo(v, 1)));
   expect(peak('widen')).toEqual([2, 5, 8, 11, 14].map((v) => expect.closeTo(v, 0)));
 });
@@ -66,7 +66,7 @@ test('it turns to space, then the white breaks', () => {
 });
 
 test('nothing jumps', () => {
-  const span: Record<string, number> = { pull: 2.2, widen: 14 };
+  const span: Record<string, number> = { pull: 2.7, widen: 14 };
   for (const p of range(0, LENGTH - 0.01, 0.01)) {
     const a = momentAt(p), b = momentAt(p + 0.01);
     for (const key of ['pull', 'bend', 'widen', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)

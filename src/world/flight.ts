@@ -26,11 +26,11 @@ const CHANGE = 2.6; // where one project's name makes way for the next, out of s
 
 // One stretch per project, each stronger than the last. [starts, peaks, gone], in screens from the project's start.
 const STRETCHES = [
-  { when: [2.1, 3, 3.6], pull: 0.15, widen: 2, bend: 0 },
-  { when: [2.1, 3, 3.6], pull: 0.45, widen: 5, bend: 0 },
-  { when: [2.1, 3, 3.6], pull: 0.9, widen: 8, bend: 0 },
-  { when: [2.1, 3, 3.6], pull: 1.4, widen: 11, bend: 0.5 },
-  { when: [1.5, 2.4, 2.9], pull: 2.2, widen: 14, bend: 1 }, // takes the last name's letters with it, then goes slack
+  { when: [2.05, 2.9, 3.6], pull: 0.15, widen: 2, bend: 0 },
+  { when: [2.05, 2.9, 3.6], pull: 0.5, widen: 5, bend: 0 },
+  { when: [2.05, 2.9, 3.6], pull: 1.1, widen: 8, bend: 0 },
+  { when: [2.05, 2.9, 3.6], pull: 1.8, widen: 11, bend: 0.5 },
+  { when: [1.6, 2.4, 2.9], pull: 2.7, widen: 14, bend: 1 }, // takes the last name's letters with it, then goes slack
 ] as const;
 
 const LINES = [[18, 19], [19, 20], [20, 21], [24.5, 25.5], [25.5, 26], [26, LENGTH + 1]] as const;

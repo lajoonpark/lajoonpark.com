@@ -10,7 +10,7 @@ test('the view widens on tall screens', () => {
 test('the figure walks closer on small windows', () => {
   expect(leadScale(LAPTOP)).toBe(1);
   expect(leadScale({ width: 390, height: 844 })).toBeCloseTo(0.57, 1);
-  expect(leadScale({ width: 1280, height: 600 })).toBeCloseTo(0.85, 1);
+  expect(leadScale({ width: 1280, height: 600 })).toBeCloseTo(0.67, 1);
 });
 
 const ahead: View = { eye: [0, 2, 10], aim: [0, 2, 0], bank: 0, fov: 36 };

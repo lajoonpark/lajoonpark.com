@@ -1,0 +1,83 @@
+import { expect, test } from 'vitest';
+import { LENGTH, momentAt, projectStart, READ, STEPS } from '../../src/world/flight.ts';
+import { range } from './range.ts';
+
+const FIVE = [0, 1, 2, 3, 4];
+
+test('the steps add up', () => expect(STEPS.reduce((n, [, s]) => n + s, 0)).toBe(LENGTH));
+
+test('each stretch is stronger than the last', () => {
+  const peak = (key: 'pull' | 'widen' | 'bend') =>
+    FIVE.map((k) => Math.max(...range(projectStart(k) + 1.3, projectStart(k) + 3, 0.02).map((p) => momentAt(p)[key])));
+  expect(peak('pull')).toEqual([0.15, 0.45, 0.9, 1.4, 2.2].map((v) => expect.closeTo(v, 1)));
+  expect(peak('bend')).toEqual([0, 0, 0, 0.5, 1].map((v) => expect.closeTo(v, 1)));
+  expect(peak('widen')).toEqual([2, 5, 8, 11, 14].map((v) => expect.closeTo(v, 0)));
+});
+
+test('a stretch is over before the next name reads', () => {
+  for (const k of FIVE) {
+    const m = momentAt(projectStart(k) + READ);
+    expect([m.pull, m.widen, m.bend]).toEqual([0, 0, 0]);
+  }
+  const stopped = momentAt(17);
+  expect([stopped.pull, stopped.widen, stopped.bend]).toEqual([0, 0, 0]);
+});
+
+test('a name is fully up when it reads straight', () => {
+  for (const k of FIVE) {
+    const m = momentAt(projectStart(k) + READ);
+    expect(m.project).toBe(k);
+    expect(m.rise).toBe(1);
+  }
+});
+
+test('names change over out of sight', () => {
+  for (const k of [0, 1, 2, 3]) {
+    expect(momentAt(projectStart(k) + 2.59).project).toBe(k);
+    expect(momentAt(projectStart(k) + 2.61).project).toBe(k + 1);
+    expect(momentAt(projectStart(k) + 2.61).rise).toBe(0);
+  }
+});
+
+test('it stops, then turns, and only once', () => {
+  expect(momentAt(16.99)).toMatchObject({ walk: 1, turn: 0 });
+  expect(momentAt(17.1)).toMatchObject({ walk: 0, turn: 0, idle: 0 });
+  for (const p of range(17.95, 29, 0.05)) expect(momentAt(p)).toMatchObject({ walk: 0, turn: 1 });
+});
+
+test('it says nothing before it has turned', () => {
+  for (const p of range(0, 17.95, 0.05)) expect(Math.max(...momentAt(p).lines)).toBe(0);
+});
+
+test('each line has its own place', () => {
+  const places = [18.5, 19.5, 20.5, 25, 25.75, 26.4];
+  places.forEach((p, i) => expect(momentAt(p).lines).toEqual(places.map((_, j) => (i === j ? 1 : 0))));
+});
+
+test('no words over the reveal', () => {
+  for (const p of range(21.05, 24.45, 0.05)) expect(Math.max(...momentAt(p).lines)).toBe(0);
+});
+
+test('it turns to space, then the white breaks', () => {
+  expect(momentAt(21.5)).toMatchObject({ shadowStars: 0, body: 0, crack: 0, space: 0 });
+  expect(momentAt(22.8)).toMatchObject({ shadowStars: 1, body: 1, crack: 0, space: 0 });
+  expect(momentAt(27)).toMatchObject({ crack: 1, fall: 0, space: 0 });
+  expect(momentAt(28.4)).toMatchObject({ fall: 1, space: 1, ending: 1 });
+});
+
+test('nothing jumps', () => {
+  const span: Record<string, number> = { pull: 2.2, widen: 14 };
+  for (const p of range(0, LENGTH - 0.01, 0.01)) {
+    const a = momentAt(p), b = momentAt(p + 0.01);
+    for (const key of ['pull', 'bend', 'widen', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)
+      expect(Math.abs(a[key] - b[key]) / (span[key] ?? 1), `${key} at ${p}`).toBeLessThan(0.2);
+    a.lines.forEach((v, i) => expect(Math.abs(v - b.lines[i])).toBeLessThan(0.2));
+    // what's risen only drops out when the next project takes its place, behind you
+    if (a.project === b.project) expect(Math.abs(a.rise - b.rise), `rise at ${p}`).toBeLessThan(0.2);
+  }
+});
+
+test('outside the flight is its ends', () => {
+  expect(momentAt(-1)).toEqual(momentAt(0));
+  expect(momentAt(40)).toEqual(momentAt(LENGTH));
+});

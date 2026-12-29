@@ -3,6 +3,8 @@ import {
 } from 'three';
 import type { Moment } from '../flight.ts';
 import type { Vec3 } from '../math.ts';
+import { AIR, air, FINISH } from '../shell.ts';
+import { SPACE, type Space } from '../space.ts';
 import bodyFile from './body.bin?url';
 import { readBody } from './body.ts';
 import { BONES, poseAt, SKELETON } from './pose.ts';
@@ -13,14 +15,41 @@ const SOLES: Vec3[] = [[0, -0.085, -0.06], [0, -0.085, 0.2]]; // under the heel 
 
 const VERTEX = /* glsl */ `
   #include <skinning_pars_vertex>
+  varying vec3 vAt, vFacing;
   void main() {
     #include <skinbase_vertex>
-    vec3 transformed = position;
+    vec3 transformed = position, objectNormal = normal;
+    #include <skinnormal_vertex>
     #include <skinning_vertex>
-    gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.);
+    vec4 at = modelMatrix * vec4(transformed, 1.);
+    vAt = at.xyz;
+    vFacing = mat3(modelMatrix) * objectNormal;
+    gl_Position = projectionMatrix * viewMatrix * at;
   }`;
-const flat = (value: string) =>
-  new ShaderMaterial({ vertexShader: VERTEX, fragmentShader: `void main() { gl_FragColor = vec4(vec3(${value}), 1.); }` });
+
+// A hole in the world. Up close there's space in it, and just enough light on its surface to see its shape.
+const WINDOW = /* glsl */ `
+  ${AIR}
+  ${SPACE}
+  uniform float uBody;
+  varying vec3 vAt, vFacing;
+  void main() {
+    vec3 way = normalize(vAt - uEye), n = normalize(vFacing);
+    float edge = pow(1. - abs(dot(n, way)), 3.);
+    float side = max(dot(n, normalize(vec3(-.7, .45, .5))), 0.);
+    vec3 c = space(way) * (.35 + .75 * side) * (1. - .6 * edge) + vec3(.5, .62, 1.) * (edge * .16 + pow(side, 4.) * .022);
+    gl_FragColor = vec4(c * uBody, 1.);
+    ${FINISH}
+  }`;
+
+// As the sun sees it: only what's above the snow, or the part of its feet that's under it would throw a shadow too.
+const LIT = /* glsl */ `
+  uniform float uSnow;
+  varying vec3 vAt;
+  void main() {
+    if (vAt.y < uSnow) discard;
+    gl_FragColor = vec4(1.);
+  }`;
 
 /** The figure: pure black, and always walking until it stops. */
 export class Figure {
@@ -30,7 +59,10 @@ export class Figure {
   private readonly skeleton: Skeleton;
   private readonly lit = new Scene(); // what the sun sees of it
 
-  constructor() {
+  private readonly uniforms;
+
+  constructor(space: Space) {
+    this.uniforms = { ...air, ...space.uniforms, uBody: { value: 0 }, uSnow: { value: 0 } };
     BONES.forEach((name, i) => {
       const { at, from } = SKELETON[name], parent = from && SKELETON[from].at;
       this.bones[i].position.set(at[0] - (parent?.[0] ?? 0), at[1] - (parent?.[1] ?? 0), at[2] - (parent?.[2] ?? 0));
@@ -51,8 +83,10 @@ export class Figure {
     geometry.setAttribute('skinIndex', new BufferAttribute(body.bones, 4));
     geometry.setAttribute('skinWeight', new BufferAttribute(body.weights, 4, true));
     geometry.setIndex(new BufferAttribute(body.index, 1));
-    for (const [parent, colour] of [[this.group, '0.'], [this.lit, '1.']] as const) {
-      const mesh = new SkinnedMesh(geometry, flat(colour));
+    const window = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: WINDOW });
+    const white = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: LIT });
+    for (const [parent, material] of [[this.group, window], [this.lit, white]] as const) {
+      const mesh = new SkinnedMesh(geometry, material);
       mesh.frustumCulled = false;
       parent.add(mesh);
       mesh.bind(this.skeleton, new Matrix4());
@@ -60,6 +94,8 @@ export class Figure {
   }
 
   update(moment: Moment, spot: Vec3, time: number) {
+    this.uniforms.uBody.value = moment.body;
+    this.uniforms.uSnow.value = spot[1];
     const pose = poseAt((time * PACE) % 1, moment.walk, moment.turn);
     BONES.forEach((name, i) => this.bones[i].rotation.set(...pose[name]));
     this.group.position.set(0, 0, 0);

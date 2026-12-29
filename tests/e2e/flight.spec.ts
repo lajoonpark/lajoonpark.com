@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
 import { open, picture, place, scrollTo } from './helpers.ts';
 
 test('the 3D starts and nothing goes wrong', async ({ page }) => {
@@ -51,4 +52,19 @@ test('people who asked for less motion get the plain page', async ({ page }) => 
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-mode', 'plain');
   await expect(page.locator('#page')).toBeVisible();
+});
+
+test('the name reads on white and on black', async ({ page }) => {
+  await open(page);
+  const name = async () => {
+    const raw = await sharp(await page.locator('h1').screenshot()).greyscale().raw().toBuffer();
+    return { darkest: Math.min(...raw), lightest: Math.max(...raw) };
+  };
+  const onWhite = await name();
+  expect(onWhite.lightest).toBeGreaterThan(0xe0);
+  expect(onWhite.darkest).toBeLessThan(0x70);
+  await page.locator('#world').evaluate((world) => (world.style.filter = 'brightness(0)'));
+  const onBlack = await name();
+  expect(onBlack.darkest).toBeLessThan(0x20);
+  expect(onBlack.lightest).toBeGreaterThan(0x90);
 });

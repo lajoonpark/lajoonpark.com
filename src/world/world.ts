@@ -7,6 +7,7 @@ import { momentAt } from './flight.ts';
 import { half, leadScale, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
 import { air, Shell } from './shell.ts';
+import { Space } from './space.ts';
 import { warp } from './warp.ts';
 
 /** Everything you can see. It draws any place in the flight, and remembers nothing between one picture and the next. */
@@ -15,7 +16,8 @@ export class World {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(36, 1, 0.05, 3000);
   private readonly ground: Ground;
-  private readonly figure = new Figure();
+  private readonly space: Space;
+  private readonly figure: Figure;
   private readonly shell = new Shell();
   private readonly specks = new Specks();
   private readonly way = new Vector3();
@@ -23,7 +25,9 @@ export class World {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.ground = new Ground(this.renderer, this.figure.shadow.uniforms);
+    this.space = new Space(this.renderer, canvas.clientWidth < 700 ? 512 : 1024);
+    this.figure = new Figure(this.space);
+    this.ground = new Ground(this.renderer, this.figure.shadow.uniforms, this.space);
     this.scene.add(this.figure.group, this.ground.mesh, this.shell.mesh, this.specks.points);
   }
 
@@ -31,6 +35,14 @@ export class World {
   load() {
     return this.figure.load();
   }
+
+  /** A little of what comes later, whenever there's a moment. */
+  prepare() {
+    this.space.paint();
+  }
+
+  /** For checking that space stays put when the figure moves. */
+  nudge = 0;
 
   /** `dots` is how many dots to draw for each point on the screen. */
   resize(screen: Screen, dots: number) {
@@ -60,7 +72,10 @@ export class World {
     warp.uBend.value = moment.bend;
     warp.uReach.value = leadScale(this.screen);
 
+    if (moment.shadowStars) this.space.finish();
+    this.space.uniforms.uDot.value = (2 * half(view.fov)) / this.renderer.domElement.height;
     const { spot } = figureAt(p, this.screen);
+    spot[0] += this.nudge;
     this.figure.update(moment, spot, time);
     this.figure.drawShadow(this.renderer, spot);
     this.ground.update(moment, walkedTo(p, this.screen));

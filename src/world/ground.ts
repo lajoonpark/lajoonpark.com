@@ -6,6 +6,7 @@ import type { Moment } from './flight.ts';
 import { ramp } from './math.ts';
 import { paint } from './paint.ts';
 import { AIR, air, FINISH } from './shell.ts';
+import { SPACE, type Space } from './space.ts';
 import { WARP, warp } from './warp.ts';
 
 /** How high the snow is. It repeats with every project, and lies flat where the flight opens and where it ends. */
@@ -50,9 +51,10 @@ const PRINTS = /* glsl */ `
   float oval(vec2 p, vec2 size) { return (length(p / size) - 1.) * min(size.x, size.y); }
   float melt(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
   float print(vec2 p) { // toes towards -y
-    float d = melt(oval(p - vec2(0, .085), vec2(.043, .06)), oval(p + vec2(.004, .065), vec2(.056, .1)), .05);
-    float rough = noise(p * 19. + 40., vec2(97)) * .012;
-    return -.062 * (1. - smoothstep(-.014, .012, d + rough)) + (.012 + rough) * exp(-pow((d - .03) / .02, 2.));
+    float d = melt(oval(p - vec2(.004, .078), vec2(.036, .05)), oval(p + vec2(.002, .062), vec2(.048, .078)), .07);
+    float rough = noise(p * vec2(9) + 40., vec2(97)) * .006 + noise(p * 31. + 40., vec2(97)) * .0025;
+    float inside = 1. - smoothstep(-.03, .008, d + rough);
+    return -.05 * inside + rough * .5 * inside + .011 * exp(-pow((d - .022) / .018, 2.));
   }
   float depth(vec2 at) { // metres
     float worn = -.012 * exp(-at.x * at.x / .03) + noise(at * vec2(8, 8), vec2(8, 12)) * .012 * exp(-at.x * at.x / .05);
@@ -64,7 +66,7 @@ const PRINTS = /* glsl */ `
     vec2 slope = vec2(depth(at + e.xy) - depth(at - e.xy), depth(at + e.yx) - depth(at - e.yx)) / (2. * e.x);
     float here = depth(at), dark = 0.;
     for (float s = .008; s < .14; s += .008)
-      dark = max(dark, smoothstep(0., .012, depth(at + low * s) - here - s * SUN.y / length(SUN.xz)));
+      dark = max(dark, smoothstep(-.004, .016, depth(at + low * s) - here - s * SUN.y / length(SUN.xz)) * .8);
     float edge = smoothstep(.5, .42, abs(at.x));
     return vec4(slope * edge / 6. + .5, dark * edge, 1.);
   }`;
@@ -82,14 +84,16 @@ export class Ground {
   readonly mesh: Mesh;
   private readonly uniforms;
 
-  constructor(renderer: WebGLRenderer, shade: Shade) {
+  constructor(renderer: WebGLRenderer, shade: Shade, space: Space) {
     this.uniforms = {
       ...air,
       ...warp,
       ...shade,
+      ...space.uniforms,
+      uStars: { value: 0 },
       uSite: { value: 0 },
       uWalked: { value: 0 },
-      uPrints: { value: paint(renderer, 512, 768, PRINTS, ClampToEdgeWrapping) },
+      uPrints: { value: paint(renderer, 1024, 1536, PRINTS, ClampToEdgeWrapping) },
       uRipples: { value: paint(renderer, 1024, 1024, RIPPLES) },
     };
     const xs = spread(-20, 20, 0.4, -1100, 1100), zs = spread(-24, 24, 0.4, -1500, 190);
@@ -125,15 +129,16 @@ export class Ground {
           ${AIR}
           ${TRAIL}
           ${SHADE}
+          ${SPACE}
           uniform sampler2D uRipples, uPrints;
-          uniform float uWalked, uReach;
+          uniform float uWalked, uReach, uStars;
           varying vec2 vSnow;
           varying vec3 vAt, vSlope;
           const float WRINKLE = 1.8;
           vec2 ripple(vec2 p, float size, float deep) { return (texture(uRipples, p / size).xy - .5) * 20. * deep / size; }
           void main() {
             vec2 p = vSnow;
-            vec2 slope = ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55);
+            vec2 slope = ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55) + ripple(p, 1.9, .009);
             vec4 print = texture(uPrints, vec2(p.x - trailAt(p.y) + .5, p.y / 1.5));
             float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
             slope += (print.xy - .5) * 6. * walked;
@@ -144,9 +149,12 @@ export class Ground {
             float fold = texture(uRipples, vec2(far / 210., atan(off.x, off.y) * 6.5)).y - .5;
             float tight = (vSlope.z - 1.) * smoothstep(8., 50., (uEye.z - vAt.z) / uReach) * smoothstep(-15., 5., off.y);
             slope += vec2(off.y, -off.x) / far * fold * tight * WRINKLE;
-            float dark = max(print.z * walked, shadeAt(vAt));
+            float shadow = shadeAt(vAt), dark = max(print.z * walked, shadow);
             float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.) * (1. - dark);
-            gl_FragColor = vec4(mist(SKYLIGHT * (1. - .12 * dark) + SUNLIGHT * sun, vAt), 1.);
+            vec3 c = mist(SKYLIGHT * (1. - .12 * dark) + SUNLIGHT * sun, vAt);
+            float hole = (1. - pow(1. - uStars, 4.)) * smoothstep(.25, .8, shadow); // its shadow is the same hole as it is
+            if (hole > 0.) c = mix(c, space(vAt - uEye), hole);
+            gl_FragColor = vec4(c, 1.);
             ${FINISH}
           }`,
       }),
@@ -157,6 +165,7 @@ export class Ground {
   /** `walked` is how far along z the figure has come. */
   update(moment: Moment, walked: number) {
     this.uniforms.uWalked.value = walked;
+    this.uniforms.uStars.value = moment.shadowStars;
     this.uniforms.uSite.value = siteAt(moment.project).z; // the ground repeats, so nobody sees it move on
   }
 }

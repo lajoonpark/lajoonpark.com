@@ -3,7 +3,7 @@ import { Mesh, PlaneGeometry, ShaderMaterial, Vector3, type IUniform, type Persp
 import type { Vec3 } from './math.ts';
 
 /** Towards the sun: low, ahead and to the left, so shadows fall towards you. */
-const TURN = -2.45, HEIGHT = 0.47;
+const TURN = -2.8, HEIGHT = 0.47;
 export const SUN: Vec3 = [Math.sin(TURN) * Math.cos(HEIGHT), Math.sin(HEIGHT), Math.cos(TURN) * Math.cos(HEIGHT)];
 
 /** What the light and the air need to know, shared by every material. */

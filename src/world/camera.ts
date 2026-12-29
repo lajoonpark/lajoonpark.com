@@ -1,13 +1,14 @@
 // The bird: where it is and what it's looking at, at any place in the flight.
 import { momentAt, projectStart, READ } from './flight.ts';
-import { fovFor, half, leadScale, type Screen, type View } from './framing.ts';
-import { clamp, keyed, path, ramp, steady, type Vec3 } from './math.ts';
+import { closer, fovFor, half, leadScale, type Screen, type View } from './framing.ts';
+import { clamp, keyed, lerp, path, ramp, steady, type Vec3 } from './math.ts';
 
 /** Metres between one project and the next. The flight heads towards -z. */
 export const SPACING = 120;
 /** How far ahead the figure is when it stops, on a wide screen. */
 export const GAP = 49;
 
+const FEET = 0.75; // how far in front of its feet you look when you land
 const STOP = 17; // where it stops walking
 const STOP_Z = -516; // where the bird is then
 
@@ -28,16 +29,22 @@ const PASS = [
 ] as const;
 
 // Where the horizon sits, from -1 at the bottom of the screen to 1 at the top. It's the same on every screen.
+const HORIZON_STOP = -0.4325; // while it speaks
+const HORIZON_END = -0.5; // a quarter of the way up, with sky above it for words
 const HORIZON_PASS = [[0, 0.02], [0.55, -0.02], [READ - 0.05, 0.75], [READ + 0.15, 0.75], [2, 0.1], [2.4, 0.02]] as const;
 
-const eyes = new Map<string, (p: number) => Vec3>();
+type Course = { eyeAt: (p: number) => Vec3; tiltAt: (p: number) => number };
+const courses = new Map<string, Course>();
 
-function eyePath(screen: Screen) {
-  const scale = leadScale(screen), key = scale.toFixed(4);
-  const known = eyes.get(key);
+const LANDING = 21; // from here on it's about the figure
+
+function courseFor(screen: Screen): Course {
+  const scale = leadScale(screen), near = closer(screen), key = `${scale.toFixed(4)} ${near.toFixed(4)}`;
+  const known = courses.get(key);
   if (known) return known;
   const homeZ = home(screen)[2], gap = GAP * scale;
-  const keys = [
+
+  const out = [
     [0, 0, 2.4, 154],
     ...[0, 1, 2, 3, 4].flatMap((k) => {
       const { z, side } = siteAt(k);
@@ -45,14 +52,44 @@ function eyePath(screen: Screen) {
     }),
     [STOP, 0, 2.6, STOP_Z],
     [18, 0, 2.2, homeZ + gap * 0.985],
-    [21, 0, 2.2, homeZ + gap * 0.95],
+    [LANDING, 0, 2.2, homeZ + gap * 0.95],
   ] as const;
-  const swing = path(keys), forwards = steady(keys.map(([at, , , z]) => [at, z]));
-  const made = (p: number): Vec3 => {
-    const [x, y] = swing(p);
-    return [x, y, forwards(p)];
+  const swing = path(out), forwards = steady(out.map(([at, , , z]) => [at, z]));
+
+  // It skims in, comes down in front of the figure, looks at its feet, looks up, and backs away. [when, height, from the figure]
+  const land = [
+    [18, 2.2, gap * 0.985],
+    [LANDING, 2.2, gap * 0.95],
+    [21.6, 1.2, gap * 0.42],
+    [22.3, 1.62, 2.3 * near],
+    [24.5, 1.62, 2.3 * near],
+    [25.5, 1.3, 6 * near],
+    [26.5, 1.2, 9 * near],
+    [28.4, 1.4, 11 * near],
+    [29, 1.4, 11 * near],
+  ] as const;
+  const height = steady(land.map(([at, y]) => [at, y])), away = steady(land.map(([at, , z]) => [at, z]));
+  // While it lands it keeps its eye on the figure: its chest, then the snow at its feet, then its face.
+  const watched = (at: number) => {
+    const up = at < 22.6 ? 1 - ramp(21.2, 22.25, at) : 1.7 * ramp(23, 24.5, at);
+    const out = at < 22.6 ? ramp(21.2, 22.25, at) : 1 - ramp(23, 24.5, at);
+    return Math.atan2(up - height(at), away(at) - FEET * near * out);
   };
-  eyes.set(key, made);
+  const horizon = (at: number) => -Math.atan(at * half(fovFor(screen)));
+  const tilt = (at: number) =>
+    at < 23
+      ? lerp(horizon(HORIZON_STOP), watched(at), ramp(LANDING, 21.7, at))
+      : lerp(watched(at), horizon(HORIZON_END), ramp(24.5, 25.5, at));
+
+  const made: Course = {
+    eyeAt(p) {
+      if (p > LANDING) return [0, height(p), homeZ + away(p)];
+      const [x, y] = swing(p);
+      return [x, y, forwards(p)];
+    },
+    tiltAt: (p) => (p > LANDING ? tilt(p) : -Math.atan(keyed(HORIZON, p) * half(fovFor(screen) + momentAt(p).widen))),
+  };
+  courses.set(key, made);
   return made;
 }
 
@@ -60,7 +97,7 @@ const HORIZON = [
   [0, -0.323],
   ...[0, 1, 2, 3, 4].flatMap((k) => HORIZON_PASS.map(([t, h]) => [projectStart(k) + t, h] as const)),
   [STOP, -0.2],
-  [18, -0.4325],
+  [18, HORIZON_STOP],
 ] as const;
 
 /** How much it leans: into the turn, and never where there are words to read. */
@@ -76,14 +113,13 @@ function bankAt(p: number, eyeAt: (p: number) => Vec3): number {
 }
 
 export function viewAt(p: number, screen: Screen): View {
-  const eyeAt = eyePath(screen), eye = eyeAt(p);
-  const fov = fovFor(screen) + momentAt(p).widen; // the horizon stays put while everything else rushes away from it
-  const down = Math.atan(keyed(HORIZON, p) * half(fov));
-  const across = Math.atan2(-eye[0], 90 * leadScale(screen)); // roughly towards the figure
+  const { eyeAt, tiltAt } = courseFor(screen), eye = eyeAt(p), up = tiltAt(p);
+  const aside = 0.22 * clamp(screen.width / screen.height, 0.6, 1) * ramp(LANDING, 22.3, p) * (1 - ramp(23, 24.3, p)); // its shadow falls to the right
+  const across = Math.atan2(-eye[0], 90 * leadScale(screen)) + aside; // roughly towards the figure
   const aim: Vec3 = [
-    eye[0] + Math.sin(across) * Math.cos(down) * 20,
-    eye[1] - Math.sin(down) * 20,
-    eye[2] - Math.cos(across) * Math.cos(down) * 20,
+    eye[0] + Math.sin(across) * Math.cos(up) * 20,
+    eye[1] + Math.sin(up) * 20,
+    eye[2] - Math.cos(across) * Math.cos(up) * 20,
   ];
-  return { eye, aim, bank: bankAt(p, eyeAt), fov };
+  return { eye, aim, bank: bankAt(p, eyeAt), fov: fovFor(screen) + momentAt(p).widen };
 }

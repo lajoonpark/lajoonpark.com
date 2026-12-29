@@ -8,6 +8,8 @@ import { World } from './world.ts';
 export interface Inspect {
   /** Freeze the flight at this place. */
   show(p: number, time?: number): Promise<void>;
+  /** Move the figure sideways, in metres. */
+  nudge(x: number): void;
   /** Go back to following the scroll. */
   live(): void;
   state(): { p: number; mode: string; sharp: number; ready: boolean };
@@ -52,6 +54,7 @@ async function fly(canvas: HTMLCanvasElement) {
       return;
     }
     draw(glide.p, time);
+    if (ready) world.prepare();
     canvas.classList.remove('covered');
     ready = true;
   }
@@ -72,6 +75,7 @@ async function fly(canvas: HTMLCanvasElement) {
         draw(p, t);
         await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       },
+      nudge: (x) => void (world.nudge = x),
       live: () => void (live = true),
       state: () => ({ p: glide.p, mode: page.dataset.mode ?? '', sharp: 1, ready }),
     };

@@ -65,7 +65,7 @@ async function fly(canvas: HTMLCanvasElement) {
   });
 
   if (new URLSearchParams(location.search).has('inspect')) {
-    window.world = {
+    window.flight = {
       async show(p, t = 0) {
         live = false;
         canvas.classList.remove('covered');

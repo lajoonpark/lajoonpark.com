@@ -2,5 +2,5 @@
 
 interface Window {
   /** Only there with `?inspect` in the address. */
-  world?: import('./world/start').Inspect;
+  flight?: import('./world/start').Inspect;
 }

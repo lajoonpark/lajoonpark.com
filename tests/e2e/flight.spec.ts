@@ -28,7 +28,7 @@ test('reloading halfway starts halfway', async ({ page }) => {
   await expect.poll(() => place(page)).toBeCloseTo(12, 1);
   await page.waitForTimeout(700); // Safari takes a moment to write down where you are
   await page.reload();
-  await expect.poll(() => page.evaluate(() => window.world?.state().ready && window.world.state().p)).toBeCloseTo(12, 0);
+  await expect.poll(() => page.evaluate(() => window.flight?.state().ready && window.flight.state().p)).toBeCloseTo(12, 0);
 });
 
 test('the same place gives the same picture, whichever way you got there', async ({ page }) => {

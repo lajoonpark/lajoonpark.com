@@ -22,9 +22,9 @@ for (const [name, viewport] of Object.entries(SIZES)) {
   page.on('pageerror', (e) => console.error(e));
   page.on('console', (m) => m.type() === 'error' && console.error(m.text().slice(0, 2000)));
   await page.goto(`${url}/?inspect`);
-  await page.waitForFunction(() => window.world?.state().ready);
+  await page.waitForFunction(() => window.flight?.state().ready);
   for (const p of asked.length ? asked : USUAL) {
-    await page.evaluate((p) => window.world.show(p, 1), p);
+    await page.evaluate((p) => window.flight.show(p, 1), p);
     await page.screenshot({ path: `stills/${name}-${p}.png` });
   }
 }

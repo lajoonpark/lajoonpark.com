@@ -81,26 +81,28 @@ It says nothing until it turns around. Silence through the projects is what make
 
 - Pure black, and the only black thing in the white world. Nothing else goes darker than mid-grey except the project objects, which are the only colour, and the small page text, which is dark grey.
 - Simple and generic: a tall, smooth human shape in a long plain robe, no hair. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
-- It always walks at the same unhurried pace. It isn't running from you: only the world changes.
+- It strolls, always at the same leisurely pace: a step a second, and about a metre and a half for every screen you scroll. It isn't running from you: only the world changes.
 - It always walks, even when you stop scrolling, until the stop in step 4.
-- It has to be findable at all times from the opening to the turn: never smaller than 12 pixels tall (9 on windows under 700 tall), never hidden behind an object or a name.
+- It has to be findable at all times from the opening to the turn: never smaller than 12 pixels tall (9 on windows under 700 tall). Far away it's drawn a little taller than life for this, and it's itself again by the stop. It's never hidden behind an object or a name.
 - A black shape looks the same from the front and the back, so the turn has to show through its side view, its shadow and the stillness before it. By then it should be 5–8% of the screen's height.
 - Up close, its body is a window and not a pattern painted on. The stars inside stay where they are while the body moves across them, and they're the same space that's behind the white.
 - In space it keeps a thin outline of light, so it doesn't disappear.
 
 ### The stretch
 
+The figure never gets away by walking. It strolls about a metre and a half for every screen you scroll, and the world makes the distance: new land wells up between you and it, and the land ahead folds up into the sky like cloth, with the figure still strolling on it.
+
 Each one is stronger than the last, so it never feels like the same trick five times:
 
-1. You only think you misjudged the distance.
-2. The figure clearly slides back.
-3. The ground between you pulls out like fabric, footprints included.
-4. The horizon starts to bend.
-5. The whole world pulls, and the last project's letters stretch with it. Then it goes slack, and that's the stop.
+1. The horizon lifts a little behind the figure. You only think you misjudged the distance.
+2. The land rises into a slope, and the figure leans with it.
+3. It's drawn up into a column that has no top, twisting to one side.
+4. The figure walks straight up it, tilted, with colour bleeding into the sky and light through the snow.
+5. The land goes past upright, high over you. Then it goes slack and lies flat, and that's the stop.
 
-You can see it on the screen itself: the picture is dragged outwards from the figure, its colours come slightly apart, and threads of ice, lilac and rose light are drawn out of the middle. The view opens wide at the same time, so everything ahead shrinks away together. The figure stays sharp and black through all of it.
+Nothing about it may look like speed. No streaks, no blur, no picture rushing outwards, and the bird hangs nearly still while it happens. (An earlier version pulled the picture itself outwards. Lajoon found it felt like a speed effect, so it's gone.)
 
-It must read as the world resisting, not as broken scrolling. So the ground right under you always moves at the speed you scroll, and only the distance ahead stretches.
+It must read as the world changing, not as broken scrolling. So the snow right under you never bends, new land joins without a seam, and the bird looks up slowly and early instead of being whipped round.
 
 ### The snow and the air
 
@@ -185,6 +187,7 @@ In this order:
 - *Camera only:* fly forward while the view widens, the way films do it. Cheap, but the ground doesn't look any different.
 - *Ground only:* the snow between you and the figure really pulls longer. Shows clearly, but may look like a glitch by itself.
 - **Builder's call: both together,** camera first and ground more as it gets stronger. This is the least proven part, so it's built first.
+- *What it became, after Lajoon saw it twice:* the land itself folds, and more land grows. The camera only widens a little, because widening more looks like speed.
 
 ## Decided by Lajoon
 

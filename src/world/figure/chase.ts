@@ -1,25 +1,22 @@
-// Where the figure is. It only ever walks forwards, and you never quite catch it.
-import { flownTo, HOME_Z, STOP, viewAt } from '../camera.ts';
+// The figure and the world around it, at any place in the flight.
+import { viewAt } from '../camera.ts';
 import { momentAt } from '../flight.ts';
-import { leadScale, type Screen } from '../framing.ts';
-import { heightAt } from '../ground.ts';
-import { lerp, steady, type Vec3 } from '../math.ts';
-import { bentAt, stretched } from '../warp.ts';
+import type { Screen } from '../framing.ts';
+import { heightIn } from '../ground.ts';
+import type { Vec3 } from '../math.ts';
+import { landAt, type Fold } from '../warp.ts';
+import { addedAt, SPACING, strolledTo, tallness } from './stroll.ts';
 import { trailAt } from './trail.ts';
 
-/** How far it has walked at each place in the flight, on a wide screen. Always at the same pace: it isn't running from you. */
-export const WALK = steady([[0, 90], [2, 8], [5, -109], [8, -226], [11, -343], [14, -460], [16, -530], [17, HOME_Z]]);
-
-/** Where along z it has walked to. On small windows it walks closer to you. */
-export function walkedTo(p: number, screen: Screen): number {
-  const stopped = Math.min(p, STOP);
-  return lerp(flownTo(stopped, screen), WALK(stopped), leadScale(screen));
+/** How the world is bent. */
+export function foldAt(p: number, screen: Screen): Fold {
+  const { curl, twist, grown, fresh, slack: calm } = momentAt(p), eyeZ = viewAt(p, screen).eye[2];
+  const whole = Math.min(4, Math.floor(grown)); // pieces that have finished growing look just like the rest
+  return { eyeZ, figure: eyeZ - strolledTo(p, screen), curl, twist, more: addedAt(p, screen) - SPACING * whole, fresh, calm };
 }
 
-/** Where it's drawn: further away than it's walked, whenever the world stretches. */
-export function figureAt(p: number, screen: Screen): { spot: Vec3; facing: number } {
-  const { turn, pull, bend } = momentAt(p);
-  const z = walkedTo(p, screen), x = trailAt(z), eyeZ = viewAt(p, screen).eye[2];
-  const reach = leadScale(screen), shown = stretched(eyeZ - z, pull, reach);
-  return { spot: [x, heightAt(x, z) + bentAt(x, shown, bend, reach), eyeZ - shown], facing: turn * Math.PI };
+/** Where its feet are before the world is folded, which way it faces, and how much taller than life it is. */
+export function figureAt(p: number, screen: Screen, world = foldAt(p, screen)): { spot: Vec3; facing: number; tall: number } {
+  const z = strolledTo(p, screen), x = trailAt(landAt(z, world), z);
+  return { spot: [x, heightIn(x, z, world), z], facing: momentAt(p).turn * Math.PI, tall: tallness(p, screen) };
 }

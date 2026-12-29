@@ -1,39 +1,29 @@
 // The bird: where it is and what it's looking at, at any place in the flight.
-import { LENGTH, momentAt, projectStart, READ } from './flight.ts';
-import { closer, fovFor, half, leadScale, type Screen, type View } from './framing.ts';
+import { home, SPACING, STOP_Z, strolledTo, tallness } from './figure/stroll.ts';
+import { LENGTH, momentAt, projectStart, READ, STOP } from './flight.ts';
+import { closer, FIGURE_HEIGHT, fovFor, half, leadScale, type Screen, type View } from './framing.ts';
 import { clamp, keyed, lerp, path, ramp, steady, type Vec3 } from './math.ts';
-
-/** Metres between one project and the next. The flight heads towards -z. */
-export const SPACING = 120;
-/** How far ahead the figure is when it stops, on a wide screen. */
-export const GAP = 49;
+import { fold } from './warp.ts';
 
 const FEET = 0.75; // how far in front of its feet you look when you land
-export const STOP = 17; // where it stops walking
-const STOP_Z = -516; // where the bird is then
-/** Where it stands from then on, on a wide screen. */
-export const HOME_Z = STOP_Z - GAP;
 
 export const siteAt = (k: number) => ({ x: 0, z: 0 - SPACING * k, side: k % 2 ? -1 : 1 }) as const;
 
-/** Where the figure stands from the stop to the end. */
-export const home = (screen: Screen): Vec3 => [0, 0, STOP_Z - GAP * leadScale(screen)];
-
 // [when, x, y, z] from each site, in screens from the project's start. x swaps sides at every other site.
 const PASS = [
-  [0, 0, 5, 99],
-  [0.15, -2, 5.2, 93],
-  [0.55, -6, 3.2, 64],
+  [0, 0, 5, 85],
+  [0.15, -2, 5.2, 79.5],
+  [0.55, -6, 3.4, 62],
   [READ, 0, 13.5, 36],
-  [READ + 0.15, 0, 13.1, 34.5],
-  [2, 5, 4.2, 7],
-  [2.4, 2.5, 3.2, -5], // slower from here to the end: the world's holding you back
+  [READ + 0.15, 0, 13.1, 34],
+  [1.95, 4.5, 4.4, 11],
+  [2.4, 1.5, 3.2, 1], // then it hangs there, nearly still, while the world bends
 ] as const;
 
 // Where the horizon sits, from -1 at the bottom of the screen to 1 at the top. It's the same on every screen.
 const HORIZON_STOP = -0.4325; // while it speaks
 const HORIZON_END = -0.5; // a quarter of the way up, with sky above it for words
-const HORIZON_PASS = [[0, 0.02], [0.55, -0.02], [READ - 0.05, 0.75], [READ + 0.15, 0.75], [2, 0.1], [2.4, 0.02]] as const;
+const HORIZON_PASS = [[0, 0.02], [0.55, -0.02], [READ - 0.05, 0.75], [READ + 0.1, 0.72], [2.2, 0.05], [2.4, -0.1]] as const;
 const HORIZON = [
   [0, -0.323],
   ...[0, 1, 2, 3, 4].flatMap((k) => HORIZON_PASS.map(([t, h]) => [projectStart(k) + t, h] as const)),
@@ -46,6 +36,8 @@ const HORIZON = [
 const APPROACH = [[STOP, 0], [18, 0.16], [19, 0.31], [20, 0.46], [21, 0.63], [22, 0.88], [22.7, 1]] as const;
 const LANDED = 2.5; // metres from it
 
+const FOLLOW = 0.78, EASE = 0.4; // how much of the way it looks up after the figure, and how early and late, in screens. The rest is how far the figure climbs the picture
+
 type Course = { eyeAt: (p: number) => Vec3; tiltAt: (p: number) => number };
 const courses = new Map<string, Course>();
 
@@ -53,14 +45,13 @@ function courseFor(screen: Screen): Course {
   const scale = leadScale(screen), near = closer(screen), key = `${scale.toFixed(4)} ${near.toFixed(4)}`;
   const known = courses.get(key);
   if (known) return known;
-  const homeZ = home(screen)[2], gap = GAP * scale, landed = LANDED * near;
+  const homeZ = home(screen)[2], gap = STOP_Z - homeZ, landed = LANDED * near;
 
   const out = [
-    [0, 0, 2.4, 236],
+    [0, 0, 2.4, 121],
     ...[0, 1, 2, 3, 4].flatMap((k) => {
       const { z, side } = siteAt(k);
-      // It stops sooner after the last one, so it starts gliding there sooner too.
-      return PASS.map(([t, x, y, dz]) => [projectStart(k) + t, x * side, y, z + dz - (k === 4 && t > 2 ? 4.5 : 0)] as const);
+      return PASS.map(([t, x, y, dz]) => [projectStart(k) + t, x * side, y, z + dz] as const);
     }),
     [STOP, 0, 2.6, STOP_Z],
     [18, 0, 2.2, 0], [19.5, 0, 1.6, 0], [21, 0, 1.3, 0], [22.6, 0, 1.6, 0], [24.4, 0, 1.6, 0], [25.6, 0, 1.3, 0], [27, 0, 1.25, 0], [29, 0, 1.4, 0],
@@ -83,11 +74,30 @@ function courseFor(screen: Screen): Course {
   };
   const horizon = (at: number, fov: number) => -Math.atan(at * half(fov));
 
+  // When the land curls up it takes the figure with it. The bird knows that's coming, so it looks up early and slowly.
+  const lift = (p: number) => {
+    const { curl, twist } = momentAt(p);
+    if (!curl) return 0;
+    const eyeZ = flown(p), z = strolledTo(p, screen), middle = (FIGURE_HEIGHT / 2) * tallness(p, screen);
+    const [, y, foldedZ] = fold([0, middle, z], { eyeZ, figure: eyeZ - z, curl, twist, more: 0, fresh: 0, calm: 0 });
+    return Math.atan2(y - height(p), eyeZ - foldedZ) - Math.atan2(middle - height(p), eyeZ - z);
+  };
+  const lifts = Array.from({ length: 201 }, (_, i) => lift(i / 10));
+  const lifted = steady(lifts.map((_, i) => {
+    let sum = 0, whole = 0;
+    lifts.forEach((v, j) => {
+      const share = Math.exp(-(((i - j) / 10 / EASE) ** 2));
+      sum += v * share;
+      whole += share;
+    });
+    return [i / 10, sum / whole] as const;
+  }));
+
   const made: Course = {
     eyeAt: (p) => [across(p)[0], height(p), flown(p)],
     tiltAt(p) {
       const fov = fovFor(screen);
-      if (p < 19.4) return horizon(keyed(HORIZON, p), fov + momentAt(p).widen);
+      if (p < 19.4) return horizon(keyed(HORIZON, p), fov) + FOLLOW * lifted(p);
       return p < 23
         ? lerp(horizon(HORIZON_STOP, fov), watched(p), ramp(19.4, 21.8, p))
         : lerp(watched(p), horizon(HORIZON_END, fov), ramp(24.3, 25.8, p));
@@ -96,9 +106,6 @@ function courseFor(screen: Screen): Course {
   courses.set(key, made);
   return made;
 }
-
-/** How far along z the bird has flown, before any smoothing. */
-export const flownTo = (p: number, screen: Screen) => courseFor(screen).eyeAt(p)[2];
 
 /** How much it leans: a little into the turn, and never where there are words to read. */
 function bankAt(p: number, eyeAt: (p: number) => Vec3): number {
@@ -125,7 +132,7 @@ export function viewAt(p: number, screen: Screen): View {
     up += tiltAt(at) * w;
     aside += 0.22 * ramp(20.6, 22.5, at) * (1 - ramp(22.8, 24.8, at)) * w; // its shadow falls to the right
     bank += bankAt(at, eyeAt) * w;
-    fov += (fovFor(screen) + momentAt(at).widen) * w;
+    fov += (fovFor(screen) + momentAt(at).widen * leadScale(screen)) * w;
   }
   const across = Math.atan2(-eye[0], 90 * leadScale(screen)) + aside * clamp(screen.width / screen.height, 0.6, 1); // roughly towards the figure
   const aim: Vec3 = [

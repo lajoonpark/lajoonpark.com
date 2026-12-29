@@ -5,12 +5,13 @@ import type { Moment } from '../flight.ts';
 import type { Vec3 } from '../math.ts';
 import { AIR, air, FINISH } from '../shell.ts';
 import { SPACE, type Space } from '../space.ts';
+import { WARP, warp } from '../warp.ts';
 import bodyFile from './body.bin?url';
 import { readBody } from './body.ts';
 import { BONES, poseAt, SKELETON } from './pose.ts';
 import { Shadow } from './shade.ts';
 
-const PACE = 0.6; // rounds of two steps a second: unhurried
+const PACE = 0.5; // rounds of two steps a second: unhurried
 const SOLES: Vec3[] = [[0, -0.085, -0.06], [0, -0.085, 0.2]]; // under the heel and the toes, from the ankle
 
 const VERTEX = /* glsl */ `
@@ -18,6 +19,7 @@ const VERTEX = /* glsl */ `
   attribute float cloth;
   uniform float uTime, uWalk;
   varying vec3 vAt, vFacing;
+  ${WARP}
   void main() {
     #include <skinbase_vertex>
     vec3 transformed = position, objectNormal = normal;
@@ -29,6 +31,9 @@ const VERTEX = /* glsl */ `
     transformed.x += free * uWalk * .03 * sin(beat - position.y * 2.);
     transformed += free * vec3(sin(uTime * .9 + position.z * 9. + position.y * 4.), 0., sin(uTime * .7 + position.x * 11. - position.y * 3.)) * .012;
     vec4 at = modelMatrix * vec4(transformed, 1.);
+    #ifndef FROM_THE_SUN
+    at.xyz = fold(at.xyz);
+    #endif
     vAt = at.xyz;
     vFacing = mat3(modelMatrix) * objectNormal;
     gl_Position = projectionMatrix * viewMatrix * at;
@@ -69,7 +74,7 @@ export class Figure {
   private readonly uniforms;
 
   constructor(space: Space) {
-    this.uniforms = { ...air, ...space.uniforms, uBody: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uWalk: { value: 1 } };
+    this.uniforms = { ...air, ...warp, ...space.uniforms, uBody: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uWalk: { value: 1 } };
     BONES.forEach((name, i) => {
       const { at, from } = SKELETON[name], parent = from && SKELETON[from].at;
       this.bones[i].position.set(at[0] - (parent?.[0] ?? 0), at[1] - (parent?.[1] ?? 0), at[2] - (parent?.[2] ?? 0));
@@ -93,7 +98,7 @@ export class Figure {
     geometry.setAttribute('skinWeight', new BufferAttribute(body.weights, 4, true));
     geometry.setIndex(new BufferAttribute(body.index, 1));
     const window = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: WINDOW });
-    const white = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: LIT });
+    const white = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: LIT, defines: { FROM_THE_SUN: 1 } });
     for (const [parent, material] of [[this.group, window], [this.lit, white]] as const) {
       const mesh = new SkinnedMesh(geometry, material);
       mesh.frustumCulled = false;
@@ -102,7 +107,7 @@ export class Figure {
     }
   }
 
-  update(moment: Moment, spot: Vec3, time: number) {
+  update(moment: Moment, spot: Vec3, tall: number, time: number) {
     this.uniforms.uBody.value = moment.body;
     this.uniforms.uSnow.value = spot[1];
     this.uniforms.uTime.value = time;
@@ -114,6 +119,7 @@ export class Figure {
     pose.spine[2] += breath * Math.sin(time * 0.37);
     BONES.forEach((name, i) => this.bones[i].rotation.set(...pose[name]));
     this.group.position.set(0, 0, 0);
+    this.group.scale.setScalar(tall);
     this.group.rotation.y = Math.PI * (1 + moment.turn);
     this.group.updateMatrixWorld(true);
     // Whichever foot is lowest is the one it stands on.
@@ -127,7 +133,7 @@ export class Figure {
     this.group.updateMatrixWorld(true);
   }
 
-  drawShadow(renderer: WebGLRenderer, spot: Vec3) {
-    this.shadow.draw(renderer, this.lit, spot);
+  drawShadow(renderer: WebGLRenderer, spot: Vec3, tall: number) {
+    this.shadow.draw(renderer, this.lit, spot, tall);
   }
 }

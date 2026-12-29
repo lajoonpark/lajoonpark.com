@@ -44,9 +44,12 @@ export class Shadow {
   }
 
   /** `body` is drawn white on black, as seen from the sun. */
-  draw(renderer: WebGLRenderer, body: Object3D, feet: Vec3) {
+  draw(renderer: WebGLRenderer, body: Object3D, feet: Vec3, tall: number) {
     const middle = new Vector3(...feet);
-    middle.y += 0.95;
+    middle.y += 0.95 * tall;
+    this.sun.left = this.sun.bottom = -HALF * tall;
+    this.sun.right = this.sun.top = HALF * tall;
+    this.sun.updateProjectionMatrix();
     this.sun.position.copy(middle).addScaledVector(new Vector3(...SUN), 5);
     this.sun.lookAt(middle);
     this.sun.updateMatrixWorld();

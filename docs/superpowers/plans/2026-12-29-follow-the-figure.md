@@ -405,14 +405,16 @@ test('its body is a window', async ({ page }) => { /* at 24.4, move the figure 5
 
 ---
 
-### After Lajoon's first look
+### After Lajoon's first two looks
 
-Changed before Task 7, and binding for everything after it:
+Changed before Task 7, and binding for everything after it. Where a task above or below says otherwise, this wins:
 
-- **The stretch** is a wide lens and a screen effect (`src/world/lens.ts`), not a faster figure. `momentAt(p).strain` drives it. `pull` and `bend` are much weaker than the table in Task 5, and there are no wrinkles.
-- **The lens** draws every picture, so a material's alpha now means "how much of the world is here": 1 for the world, less for the figure. New materials write 1. See-through ones must leave the picture's alpha alone (see `air.ts`). They all still end with `FINISH`.
-- **The snow** has mounds and drifts, worked out once per point when the ground is made (`snowAt`). Names in Task 7 stand on `heightAt`, and the mounds near a name may have to move out of its way.
-- **The figure** wears a robe, and walks at one pace.
+- **The figure strolls** 1.5 m a screen (`src/world/figure/stroll.ts`). The world makes the distance by adding a 90 m piece of land between you and it at each stretch. The snow repeats every `SPACING = 90` (not 120), so a new piece joins without a seam. `strolledTo`, `addedAt`, `tallness` and `home` live there.
+- **The stretch folds the land** (`src/world/warp.ts`): `fold(point, world)` moves a point, `landAt(z, world)` says which land is there, and `foldAt(p, screen)` in `chase.ts` gives the `world`. `momentAt(p)` has `curl`, `twist`, `grown`, `fresh` and `slack`. There is no `pull`, no `bend`, and no screen effect: anything that looks like speed is out.
+- **Everything that stands on the snow** gets its height from `heightIn(x, z, world)` and goes through `fold`, in JS and in its vertex shader (`WARP`). That includes the names in Task 7 and the objects in Task 8. Both are gone or behind you before a stretch peaks, but the last ones are still in sight as it starts.
+- **The lens** draws every picture, so a material's alpha means "how much of the world is here": 1 for the world, less for the figure. New materials write 1. See-through ones must leave the picture's alpha alone (see `air.ts`). They all still end with `FINISH`.
+- **The snow** has mounds and drifts, kept in one picture that's read for every point. Names in Task 7 stand on it, and the mounds near a name may have to move out of its way.
+- **The figure** wears a robe. Its screen spot is `fold(…)` of `figureAt(p, screen).spot`, and it's `tall` times its real height.
 - **`Glide`** only cuts when the place asked for jumps more than 1.5 screens in a single frame.
 
 # Stage 2: the five projects

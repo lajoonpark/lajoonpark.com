@@ -1,34 +1,41 @@
 import { expect, test } from 'vitest';
-import { bentAt, stretched, unstretched } from '../../src/world/warp.ts';
+import { fold, FLAT, landAt, type Fold } from '../../src/world/warp.ts';
+import type { Vec3 } from '../../src/world/math.ts';
 import { range } from './helpers.ts';
 
-test('the ground under you never stretches', () => {
-  for (const d of [-5, 0, 5, 10]) expect(stretched(d, 2.2)).toBe(d);
+const flat: Fold = { eyeZ: 0, figure: 100, curl: 0, twist: 0, more: 0, fresh: 0, calm: 0 };
+const curled = { ...flat, curl: 1.2 }, twisted = { ...flat, twist: 0.5 }, both = { ...flat, curl: 1.2, twist: 0.5 };
+const apart = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
+
+test('a flat world is left alone', () => {
+  for (const at of [[0, 0, -50], [30, 2, -200], [-4, 1, 10]] as Vec3[]) expect(apart(fold(at, flat), at)).toBeLessThan(1e-9);
 });
 
-test('it starts without a crease', () => {
-  expect((stretched(10.01, 2.2) - 10) / 0.01).toBeCloseTo(1, 1);
+test('the land under you never folds', () => {
+  for (const world of [curled, twisted, both]) for (const d of [-20, 0, FLAT]) expect(apart(fold([3, 0, -d], world), [3, 0, -d])).toBeLessThan(1e-9);
 });
 
-test('far away it is 1 + pull times longer', () => {
-  expect(stretched(5000, 1.4) / 5000).toBeCloseTo(2.4, 1);
+test('it folds without a crease', () => {
+  for (const d of range(1, 200, 0.5)) {
+    const step = (from: number) => apart(fold([0, 0, -from], both), fold([0, 0, -from - 0.5], both));
+    expect(Math.abs(step(d) - step(d - 0.5))).toBeLessThan(0.02);
+  }
 });
 
-test('there and back', () => {
-  for (const d of [3, 12, 20, 80, 300])
-    for (const k of [0, 0.45, 2.2])
-      for (const reach of [1, 0.45]) expect(unstretched(stretched(d, k, reach), k, reach)).toBeCloseTo(d, 6);
+test('folding bends the land and never pulls it longer', () => {
+  for (const d of range(0, 200, 1)) expect(apart(fold([0, 0, -d], curled), fold([0, 0, -d - 1], curled))).toBeCloseTo(1, 2);
 });
 
-test('further is always further', () => {
-  for (const k of [0, 0.15, 2.2])
-    for (const d of range(0, 200, 1)) expect(stretched(d + 1, k)).toBeGreaterThan(stretched(d, k));
+test('the figure ends up standing at the angle asked for', () => {
+  const feet = fold([0, 0, -100], curled), head = fold([0, 1, -100], curled);
+  expect(Math.atan2(head[2] - feet[2], head[1] - feet[1])).toBeCloseTo(1.2, 5); // leaning back towards you, because the land rises
+  expect(feet[1]).toBeGreaterThan(30);
+  const [x, y] = fold([0, 1, -100], twisted);
+  expect(Math.atan2(-x, y)).toBeCloseTo(0.5, 5);
 });
 
-test('the horizon bends like cloth pulled towards the figure', () => {
-  expect(bentAt(30, 90, 0)).toBe(0);
-  for (const x of [-60, 0, 60]) expect(bentAt(x, 10, 1)).toBe(0); // not under you
-  expect(bentAt(80, 150, 1)).toBeGreaterThan(5); // up at the sides
-  expect(bentAt(0, 300, 1)).toBeLessThanOrEqual(0); // down in the middle
-  expect(bentAt(-80, 150, 1)).toBeCloseTo(bentAt(80, 150, 1), 6);
+test('the land around you stays, and the land around the figure goes with it', () => {
+  const world = { ...flat, more: 40 };
+  for (const d of [-10, 0, 8]) expect(landAt(-d, world)).toBeCloseTo(-d, 6);
+  for (const d of [94, 100, 150]) expect(landAt(-d, world)).toBeCloseTo(-d + 40, 6);
 });

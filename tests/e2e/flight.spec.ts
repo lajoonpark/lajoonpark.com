@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { viewAt } from '../../src/world/camera.ts';
-import { figureAt } from '../../src/world/figure/chase.ts';
+import { figureAt, foldAt } from '../../src/world/figure/chase.ts';
 import { spotOf } from '../../src/world/framing.ts';
+import { fold } from '../../src/world/warp.ts';
 import { open, picture, place, scrollTo } from './helpers.ts';
 
 test('the 3D starts and nothing goes wrong', async ({ page }) => {
@@ -43,9 +44,9 @@ test('the same place gives the same picture, whichever way you got there', async
   expect((await picture(page, 9)).equals(first)).toBe(true);
 });
 
-test('the picture is pulled outwards when the world stretches, and the figure is not', async ({ page }) => {
+test('the land bends up into the sky with the figure on it', async ({ page }) => {
   await open(page);
-  // How much colour there is, where a calm world is close to white, and how black the figure's middle is.
+  // How much colour there is, where a calm world is close to white, and how black it is where the figure's middle should be.
   const look = async (p: number) => {
     const shot = await picture(page, p), screen = await page.evaluate(() => {
       const { clientWidth: width, clientHeight: height } = document.querySelector('#world')!;
@@ -59,12 +60,14 @@ test('the picture is pulled outwards when the world stretches, and the figure is
         colour += Math.max(...dot) - Math.min(...dot);
         count++;
       }
-    const { spot } = figureAt(p, screen), { x, y } = spotOf([spot[0], spot[1] + 1.1, spot[2]], viewAt(p, screen), screen);
+    const world = foldAt(p, screen), { spot, tall } = figureAt(p, screen, world);
+    const { x, y } = spotOf(fold([spot[0], spot[1] + 1.1 * tall, spot[2]], world), viewAt(p, screen), screen);
     const i = (Math.round(y * info.height) * info.width + Math.round(x * info.width)) * 3;
-    return { colour: colour / count, middle: Math.max(data[i], data[i + 1], data[i + 2]) };
+    return { colour: colour / count, middle: Math.max(data[i], data[i + 1], data[i + 2]), y };
   };
-  const calm = await look(15.2), first = await look(4.55), last = await look(16.35);
-  for (const { colour } of [first, last]) expect(colour).toBeGreaterThan(calm.colour + 1.5);
+  const calm = await look(14.5), first = await look(4.4), last = await look(16.2);
+  for (const { colour } of [calm, first]) expect(last.colour).toBeGreaterThan(colour + 1);
+  expect(last.y).toBeLessThan(calm.y - 0.1);
   for (const { middle } of [calm, first, last]) expect(middle).toBeLessThan(0x18);
 });
 

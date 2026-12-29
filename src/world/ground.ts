@@ -1,57 +1,63 @@
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Mesh, ShaderMaterial, type WebGLRenderer } from 'three';
+import {
+  BufferAttribute, BufferGeometry, ClampToEdgeWrapping, HalfFloatType, Mesh, MirroredRepeatWrapping, ShaderMaterial, type WebGLRenderer,
+} from 'three';
 import { siteAt } from './camera.ts';
+import { SPACING } from './figure/stroll.ts';
 import { TRAIL } from './figure/trail.ts';
 import { SHADE, type Shade } from './figure/shade.ts';
 import type { Moment } from './flight.ts';
 import { ramp } from './math.ts';
 import { paint } from './paint.ts';
-import { AIR, air, FINISH } from './shell.ts';
+import { AIR, air, FINISH, SKY } from './shell.ts';
 import { SPACE, type Space } from './space.ts';
-import { WARP, warp } from './warp.ts';
+import { LAND, mixLand, WARP, warp, type Fold } from './warp.ts';
 
-// Snow heaped over whatever's under it, in every stretch of SPACING metres: [x, z, how wide, how high]. All well clear of the trail.
+// Snow heaped over whatever's under it, in every piece of land SPACING long: [x, z, how wide, how high]. All well clear of the trail.
 const MOUNDS = [
-  [17, 22, 10.3, 2.1], [25, 29, 12.6, 3.6], [14, 33, 5.2, 0.9], [38, 58, 19.5, 5.2], [19, 71, 8.6, 1.5], [30, 92, 14.9, 3.1], [15, 104, 6.3, 1],
-  [-16, 8, 8.6, 1.7], [-29, 17, 16.1, 4.2], [-15, 46, 5.8, 0.8], [-24, 52, 11.5, 2.8], [-41, 77, 20.7, 5.6], [-18, 88, 9.8, 2], [-27, 111, 12.6, 2.7],
+  [17, 16, 10.4, 2.1], [26, 22, 12.7, 3.6], [14, 26, 5.2, 0.9], [38, 44, 19.6, 5.2], [19, 54, 8.6, 1.5], [31, 69, 15, 3.1], [15, 79, 6.3, 1],
+  [-16, 6, 8.6, 1.7], [-29, 13, 16.1, 4.2], [-15, 34, 5.8, 0.8], [-24, 39, 11.5, 2.8], [-41, 58, 20.7, 5.6], [-18, 66, 9.8, 2], [-27, 83, 12.7, 2.7],
 ] as const;
 // Long drifts with a soft edge, the way wind leaves them: [middle, how far it wanders, times round, where it starts, how high]
 const DRIFTS = [[8.5, 2.6, 1, 0.7, 0.75], [-10, 3.2, 1, 3.4, 0.95], [27, 5, 2, 1.9, 1.3]] as const;
 const GENTLE = 5.5, STEEP = 1.5; // metres from its crest to the snow, on the side the wind comes from and on the other
+const ONCE = (Math.PI * 2) / SPACING;
 
-// The snow in two parts: [nearly flat, heaped]. Both repeat with every project.
-function snowAt(x: number, z: number): [level: number, heaped: number] {
-  const a = (z * Math.PI) / 60; // once round every SPACING
-  const level = 0.06 * Math.sin(x * 0.07 + 0.5) * Math.sin(a * 5 + 1) + 0.05 * Math.sin(x * 0.16 + a * 3 + 2);
-  const swell = 0.22 * Math.sin(x * 0.09 + 1.3 + 0.9 * Math.sin(a * 2 + 0.4)) * Math.sin(a * 3 + x * 0.05 + 0.6);
-  const hill = (0.5 + 0.5 * Math.sin(x * 0.045 + 1.1 * Math.sin(a + 0.8))) * (0.6 + 0.4 * Math.sin(a * 3 + x * 0.03));
+function heaped(x: number, land: number): number {
+  const a = land * ONCE;
+  const swell = 0.24 * Math.sin(x * 0.09 + 1.3 + 0.9 * Math.sin(a * 2 + 0.4)) * Math.sin(a * 2 + x * 0.05 + 0.6);
+  const hill = (0.5 + 0.5 * Math.sin(x * 0.045 + 1.1 * Math.sin(a + 0.8))) * (0.6 + 0.4 * Math.sin(a * 2 + x * 0.03));
   let high = swell + 3.4 * ramp(8, 55, Math.abs(x)) * hill;
-  if (Math.abs(x) > 70) return [level, high]; // past every mound and drift
-  const px = x + 1.5 * Math.sin(a * 6 + x * 0.13), pz = z + 1.8 * Math.sin(x * 0.27 - a * 2 + 1); // nothing snow covers is perfectly round
+  const px = x + 1.5 * Math.sin(a * 4 + x * 0.13), pz = land + 1.8 * Math.sin(x * 0.27 - a * 2 + 1); // nothing snow covers is perfectly round
   for (const [mx, mz, wide, tall] of MOUNDS) {
-    const dz = pz - mz - 120 * Math.round((pz - mz) / 120), r = 1 - ((px - mx) ** 2 + dz * dz) / (wide * wide);
+    const dz = pz - mz - SPACING * Math.round((pz - mz) / SPACING), r = 1 - ((px - mx) ** 2 + dz * dz) / (wide * wide);
     if (r > 0) high += tall * r * r * (2 - r);
   }
   for (const [middle, wander, round, from, tall] of DRIFTS) {
     const off = x - middle - wander * Math.sin(a * round + from), side = off * Math.sign(middle);
     high += tall * (0.55 + 0.45 * Math.sin(a * 2 + from * 3)) * Math.exp(-((side / (side > 0 ? GENTLE : STEEP)) ** 2));
   }
-  return [level, high];
+  return high;
 }
 
-/** How high the snow is. It lies flat where the flight opens and where it ends. */
-export function heightAt(x: number, z: number): number {
-  const [level, heaped] = snowAt(x, z);
-  return level + ramp(60, 25, z) * ramp(-505, -480, z) * heaped;
-}
+// It lies flat where the flight opens, and where it ends once the world has let go.
+const wildAt = (z: number, calm: number) => ramp(60, 25, z) * (1 - calm * ramp(-345, -371, z));
+
+/** How high the snow is when the world is as it should be. */
+export const heightAt = (x: number, z: number) => wildAt(z, 1) * heaped(x, z);
+/** And when it isn't, before it's folded. */
+export const heightIn = (x: number, z: number, world: Fold) => wildAt(z, world.calm) * mixLand(z, world, (land) => heaped(x, land));
 
 const glsl = (v: number) => v.toFixed(4);
-// How much of the heaped snow there is.
-const WILD = /* glsl */ `float wildAt(float z) { return (1. - smoothstep(25., 60., z)) * smoothstep(-505., -480., z); }`;
-// The heaps again, for working out their shadows on the graphics chip.
-const HEAPED = /* glsl */ `
+const WILD = /* glsl */ `float wildAt(float z) { return (1. - smoothstep(25., 60., z)) * (1. - uCalm * (1. - smoothstep(-371., -345., z))); }`;
+const WIDE = 128; // metres across, before it's mirrored
+
+// One piece of land, worked out once: how high, how steep both ways, and where the heaps keep the sun off (1 is full sun).
+// heaped is the same formula as above.
+const SNOW = /* glsl */ `
+  ${AIR}
   float mound(vec2 p, vec2 at, float wide, float tall) {
     vec2 d = p - at;
-    d.y -= 120. * round(d.y / 120.);
+    d.y -= ${SPACING}. * round(d.y / ${SPACING}.);
     float r = max(1. - dot(d, d) / (wide * wide), 0.);
     return tall * r * r * (2. - r);
   }
@@ -60,27 +66,26 @@ const HEAPED = /* glsl */ `
     return tall * (.55 + .45 * sin(a * 2. + from * 3.)) * exp(-pow(side / (side > 0. ? ${glsl(GENTLE)} : ${glsl(STEEP)}), 2.));
   }
   float heaped(vec2 p) {
-    float a = p.y * ${(Math.PI / 60).toFixed(8)};
-    float swell = .22 * sin(p.x * .09 + 1.3 + .9 * sin(a * 2. + .4)) * sin(a * 3. + p.x * .05 + .6);
-    float hill = (.5 + .5 * sin(p.x * .045 + 1.1 * sin(a + .8))) * (.6 + .4 * sin(a * 3. + p.x * .03));
+    float a = p.y * ${ONCE.toFixed(8)};
+    float swell = .24 * sin(p.x * .09 + 1.3 + .9 * sin(a * 2. + .4)) * sin(a * 2. + p.x * .05 + .6);
+    float hill = (.5 + .5 * sin(p.x * .045 + 1.1 * sin(a + .8))) * (.6 + .4 * sin(a * 2. + p.x * .03));
     float high = swell + 3.4 * smoothstep(8., 55., abs(p.x)) * hill;
-    vec2 q = p + vec2(1.5 * sin(a * 6. + p.x * .13), 1.8 * sin(p.x * .27 - a * 2. + 1.));
+    vec2 q = p + vec2(1.5 * sin(a * 4. + p.x * .13), 1.8 * sin(p.x * .27 - a * 2. + 1.));
     ${MOUNDS.map(([x, z, wide, tall]) => `high += mound(q, vec2(${glsl(x)}, ${glsl(z)}), ${glsl(wide)}, ${glsl(tall)});`).join('\n    ')}
     ${DRIFTS.map((drift) => `high += drift(p, a, ${drift.map(glsl).join(', ')});`).join('\n    ')}
     return high;
-  }`;
-
-const WIDE = 128; // metres across that the shadows are worked out for
-// Where the heaps keep the sun off the snow, for one stretch of SPACING. 1 is full sun.
-const SHADOWS = /* glsl */ `
-  ${AIR}
-  ${HEAPED}
+  }
   vec4 paint(vec2 uv) {
-    vec2 p = vec2((uv.x - .5) * ${WIDE}., uv.y * 120.), way = normalize(SUN.xz);
+    vec2 p = vec2((uv.x - .5) * ${WIDE}., uv.y * ${SPACING}.), way = normalize(SUN.xz), e = vec2(.15, 0.);
     float here = heaped(p), climb = SUN.y / length(SUN.xz), sun = 1.;
     for (float s = .3; s < 26.; s *= 1.13) sun = min(sun, .5 + (here + s * climb - heaped(p + way * s)) / (.12 + s * .16));
-    return vec4(vec3(smoothstep(0., 1., sun)), 1.);
+    return vec4(here, (heaped(p + e.xy) - heaped(p - e.xy)) / .3, (heaped(p + e.yx) - heaped(p - e.yx)) / .3, smoothstep(0., 1., sun));
   }`;
+
+// Reading it back.
+const READ_SNOW = /* glsl */ `
+  uniform sampler2D uSnow;
+  vec2 snowPlace(float x, float land) { return vec2(x / ${WIDE}. + .5, land / ${SPACING}.); }`;
 
 // Powder: soft lumps and fine grain, the same in every direction, as slopes.
 const POWDER = /* glsl */ `
@@ -149,89 +154,86 @@ export class Ground {
       uStars: { value: 0 },
       uSite: { value: 0 },
       uWalked: { value: 0 },
+      uTime: { value: 0 },
       uPrints: { value: paint(renderer, 1024, 1536, PRINTS, ClampToEdgeWrapping) },
       uPowder: { value: paint(renderer, 1024, 1024, POWDER) },
-      uShadows: { value: paint(renderer, 1024, 960, SHADOWS, ClampToEdgeWrapping) },
-      uTime: { value: 0 },
+      uSnow: { value: paint(renderer, 1024, 768, SNOW, MirroredRepeatWrapping, HalfFloatType) },
     };
-    const xs = spread(-24, 24, 0.5, -1100, 1100), zs = spread(-150, 100, 0.7, -1500, 280);
-    const count = xs.length * zs.length, at = new Float32Array(count * 3), snow = new Float32Array(count * 2), faces: number[] = [];
+    const xs = spread(-60, 60, 0.75, -1100, 1100), zs = spread(-170, 100, 0.7, -1500, 180);
+    const at = new Float32Array(xs.length * zs.length * 3), faces: number[] = [];
     zs.forEach((z, j) => xs.forEach((x, i) => {
       const n = j * xs.length + i;
       at.set([x, 0, z], n * 3);
-      snow.set(snowAt(x, z), n * 2);
       if (i && j) faces.push(n - xs.length - 1, n - 1, n - xs.length, n - 1, n, n - xs.length);
     }));
-    // How steep each part is there, both ways: worked out once, because the snow never changes.
-    const steep = new Float32Array(count * 4), wide = xs.length;
-    for (let n = 0; n < count; n++) {
-      const i = n % wide, j = (n - i) / wide;
-      const left = i ? n - 1 : n, right = i < wide - 1 ? n + 1 : n, ahead = j ? n - wide : n, behind = j < zs.length - 1 ? n + wide : n;
-      const across = at[right * 3] - at[left * 3], along = at[behind * 3 + 2] - at[ahead * 3 + 2];
-      for (const part of [0, 1]) {
-        steep[n * 4 + part] = (snow[right * 2 + part] - snow[left * 2 + part]) / across;
-        steep[n * 4 + 2 + part] = (snow[behind * 2 + part] - snow[ahead * 2 + part]) / along;
-      }
-    }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(at, 3));
-    geometry.setAttribute('snow', new BufferAttribute(snow, 2));
-    geometry.setAttribute('steep', new BufferAttribute(steep, 4));
     geometry.setIndex(faces);
     this.mesh = new Mesh(
       geometry,
       new ShaderMaterial({
         uniforms: this.uniforms,
         vertexShader: /* glsl */ `
-          ${WILD}
           ${WARP}
+          ${WILD}
+          ${LAND}
+          ${READ_SNOW}
           uniform float uSite;
-          attribute vec2 snow;
-          attribute vec4 steep;
-          varying vec2 vSnow; // where it is on the snow, before any stretching
-          varying vec3 vAt; // where it's drawn
-          varying vec3 vSlope; // and how much longer it's been pulled
+          varying vec3 vFlat, vAt; // where it is before the world is folded, and after
+          varying vec3 vLand; // see landAt
+          varying vec3 vRight, vBack; // which way the land runs there, across and along
+          vec3 heap(float x, float land) {
+            vec3 h = textureLod(uSnow, snowPlace(x, land), 0.).xyz;
+            if (mod(x + ${WIDE / 2}., ${WIDE * 2}.) > ${WIDE}.) h.y = -h.y; // mirrored
+            return h;
+          }
           void main() {
-            vSnow = vec2(position.x, position.z + uSite);
-            vec2 much = vec2(1., wildAt(vSnow.y));
-            vec3 at = vec3(vSnow.x, dot(snow, much), vSnow.y);
-            vAt = warp(at);
-            vec3 right = warp(at + vec3(.3, .3 * dot(steep.xy, much), 0.)) - vAt, back = warp(at + vec3(0., .3 * dot(steep.zw, much), .3)) - vAt;
-            vSlope = vec3(right.y / right.x, back.y / back.z, back.z / .3);
+            float x = position.x, z = position.z + uSite;
+            vLand = landAt(z);
+            vec3 old = heap(x, vLand.x), h = mix(vec3(old.xy, old.z * vLand.y), heap(x, z), vLand.z) * wildAt(z);
+            vFlat = vec3(x, h.x, z);
+            vAt = fold(vFlat);
+            vRight = (fold(vFlat + .2 * vec3(1., h.y, 0.)) - vAt) / .2;
+            vBack = (fold(vFlat + .2 * vec3(0., h.z, 1.)) - vAt) / .2;
             gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
           }`,
         fragmentShader: /* glsl */ `
           ${AIR}
+          ${SKY}
+          ${WARP}
           ${TRAIL}
           ${SHADE}
           ${SPACE}
-          uniform sampler2D uPowder, uPrints, uShadows;
+          ${READ_SNOW}
+          uniform sampler2D uPowder, uPrints;
           uniform float uWalked, uStars, uTime;
-          varying vec2 vSnow;
-          varying vec3 vAt, vSlope;
+          varying vec3 vFlat, vAt, vLand;
+          varying vec3 vRight, vBack;
           vec2 powder(vec2 p, float size, float deep) { return (texture(uPowder, p / size).xy - .5) * 20. * deep / size; }
+          vec4 printAt(float land) { return texture(uPrints, vec2(vFlat.x - trailAt(land, vFlat.z) + .5, land / 1.5)); }
           ${WILD}
           ${GLINT}
           void main() {
-            vec2 p = vSnow;
-            float far = length(vAt - uEye);
+            vec2 p = vFlat.xz;
+            float far = length(vFlat - uEye), fresh = vLand.z;
             vec2 slope = powder(p, 31., .16) + powder(p + 3.1, 6.1, .035) + powder(p, 1.7, .012);
-            vec4 print = texture(uPrints, vec2(p.x - trailAt(p.y) + .5, p.y / 1.5));
+            vec4 print = mix(printAt(vLand.x), printAt(p.y), fresh);
             float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
             slope += (print.xy - .5) * 6. * walked;
-            slope = vSlope.xy + slope / vec2(1., vSlope.z); // pulled flat, along with the snow
-            float shadow = shadeAt(vAt), dark = max(print.z * walked, shadow);
-            float open = mix(1., texture(uShadows, vec2(p.x / ${WIDE}. + .5, p.y / 120.)).r, wildAt(p.y) * smoothstep(${WIDE / 2}., ${WIDE / 2 - 12}., abs(p.x)));
-            vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
-            float sun = max(dot(n, SUN) * .88 + .055, 0.) * open * (1. - dark); // light gets a little way into snow, so it wraps round
+            float shadow = shadeAt(vFlat), dark = max(print.z * walked, shadow);
+            float open = mix(1., mix(texture(uSnow, snowPlace(p.x, vLand.x)).a, texture(uSnow, snowPlace(p.x, p.y)).a, fresh), wildAt(p.y));
+            vec3 n = normalize(normalize(cross(vBack, vRight)) - slope.x * vRight - slope.y * vBack);
+            float facing = dot(n, SUN), sun = max(facing * .88 + .055, 0.) * open * (1. - dark); // light gets a little way into snow, so it wraps round
             vec3 c = SKYLIGHT * (.86 + .14 * n.y) * (1. - .16 * dark) + SUNLIGHT * sun;
+            c += SUNLIGHT * max(-facing, 0.) * .55 * uStrain; // a sheet of snow between you and the sun lets some of it through
             c += glint(p, far) * open * (1. - dark);
             c -= log(1. + exp((c - 1.) * 14.)) / 14.; // so the brightest slopes keep their shape
             // Thin veils of blown snow, sliding along just above the ground.
             vec2 wind = vec2(uTime * .9, uTime * .35);
             float veil = texture(uPowder, (p + wind) / vec2(150., 60.)).z * texture(uPowder, (p + wind * 1.7) / vec2(61., 37.) + .4).z;
-            c = mix(c, HAZE, smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6);
-            c = mist(c, vAt);
+            c = mix(c, HAZE, smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6 * (1. - uStrain)); // nothing blows while the world's bent
+            vec3 way = normalize(vAt - uEye);
+            c = mix(way.y > 0. ? sky(way) : haze(way), c, clear(far));
             float hole = (1. - pow(1. - uStars, 4.)) * smoothstep(.25, .8, shadow); // its shadow is the same hole as it is
             if (hole > 0.) c = mix(c, space(vAt - uEye), hole);
             gl_FragColor = vec4(c, 1.);
@@ -247,6 +249,6 @@ export class Ground {
     this.uniforms.uTime.value = time;
     this.uniforms.uWalked.value = walked;
     this.uniforms.uStars.value = moment.shadowStars;
-    this.uniforms.uSite.value = siteAt(moment.project).z; // the ground repeats, so nobody sees it move on
+    this.uniforms.uSite.value = siteAt(moment.project).z; // the land repeats, so nobody sees it move on
   }
 }

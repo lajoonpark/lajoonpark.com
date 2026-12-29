@@ -1,15 +1,15 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { Specks } from './air.ts';
 import { viewAt } from './camera.ts';
-import { figureAt, walkedTo } from './figure/chase.ts';
+import { figureAt, foldAt } from './figure/chase.ts';
 import { Figure } from './figure/figure.ts';
 import { momentAt } from './flight.ts';
-import { FIGURE_HEIGHT, half, leadScale, type Screen } from './framing.ts';
+import { half, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
 import { Lens } from './lens.ts';
 import { air, Shell } from './shell.ts';
 import { Space } from './space.ts';
-import { warp } from './warp.ts';
+import { setWarp } from './warp.ts';
 
 /** Everything you can see. It draws any place in the flight, and remembers nothing between one picture and the next. */
 export class World {
@@ -23,7 +23,6 @@ export class World {
   private readonly specks = new Specks();
   private readonly lens = new Lens();
   private readonly way = new Vector3();
-  private readonly middle = new Vector3();
   private screen: Screen = { width: 1, height: 1 };
 
   constructor(canvas: HTMLCanvasElement) {
@@ -57,7 +56,7 @@ export class World {
   }
 
   draw(p: number, time: number) {
-    const moment = momentAt(p), view = viewAt(p, this.screen), { camera } = this;
+    const moment = momentAt(p), view = viewAt(p, this.screen), world = foldAt(p, this.screen), { camera } = this;
 
     camera.position.set(...view.eye);
     camera.up.set(0, 1, 0);
@@ -71,22 +70,19 @@ export class World {
     camera.updateMatrixWorld();
     camera.getWorldDirection(this.way);
     air.uEye.value.copy(camera.position);
-    warp.uEyeZ.value = view.eye[2];
-    warp.uPull.value = moment.pull;
-    warp.uBend.value = moment.bend;
-    warp.uReach.value = leadScale(this.screen);
+    air.uStrain.value = moment.strain;
+    setWarp(world);
 
     if (moment.shadowStars) this.space.finish();
     this.space.uniforms.uDot.value = (2 * half(view.fov)) / this.renderer.domElement.height;
-    const { spot } = figureAt(p, this.screen);
+    const { spot, tall } = figureAt(p, this.screen, world);
     spot[0] += this.nudge;
-    this.figure.update(moment, spot, time);
-    this.figure.drawShadow(this.renderer, spot);
-    this.ground.update(moment, walkedTo(p, this.screen), time);
+    this.figure.update(moment, spot, tall, time);
+    this.figure.drawShadow(this.renderer, spot, tall);
+    this.ground.update(moment, spot[2], time);
     this.shell.update(camera);
     this.specks.update(view.eye, this.way, moment.idle, time, this.renderer.domElement.height, half(view.fov));
-    this.middle.set(spot[0], spot[1] + FIGURE_HEIGHT / 2, spot[2]).project(camera);
-    this.lens.render(this.renderer, this.scene, camera, this.middle, moment);
+    this.lens.render(this.renderer, this.scene, camera);
   }
 
   dispose() {

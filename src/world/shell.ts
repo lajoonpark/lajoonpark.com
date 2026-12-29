@@ -7,10 +7,11 @@ const TURN = -2.8, HEIGHT = 0.47;
 export const SUN: Vec3 = [Math.sin(TURN) * Math.cos(HEIGHT), Math.sin(HEIGHT), Math.cos(TURN) * Math.cos(HEIGHT)];
 
 /** What the light and the air need to know, shared by every material. */
-export const air: Record<string, IUniform> = { uEye: { value: new Vector3() } };
+export const air: Record<string, IUniform> = { uEye: { value: new Vector3() }, uStrain: { value: 0 } };
 
 export const AIR = /* glsl */ `
   uniform vec3 uEye;
+  uniform float uStrain; // how unreal it all looks
   const vec3 SUN = vec3(${SUN.map((v) => v.toFixed(5)).join(', ')});
   // Warm sun, blue shade: white where the two meet on flat snow.
   const vec3 SUNLIGHT = vec3(1.02, .87, .59), SKYLIGHT = vec3(.50, .575, .72), HAZE = vec3(.92, .925, .96);
@@ -22,11 +23,8 @@ export const AIR = /* glsl */ `
     c = mix(c, vec3(.93, .885, .93), .5 * smoothstep(-.2, 1., -dot(normalize(d.xz + 1e-4), normalize(SUN.xz))) * exp(-up * 3.)); // a blush across from the sun
     return c + (1. - c) * vec3(1., .93, .84) * .85 * near2 * near2 * near2 * near;
   }
-  vec3 mist(vec3 colour, vec3 at) {
-    vec3 to = at - uEye;
-    float far = length(to), k = far * .0056;
-    return mix(haze(to / far), colour, exp(-k * k));
-  }
+  /** How much you still see of something this far away. */
+  float clear(float far) { float k = far * .0056; return exp(-k * k); }
   // Whites this close together show steps on most screens, unless they're roughened a little.
   vec3 roughen(vec3 c) {
     return c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255.;
@@ -37,7 +35,7 @@ export const FINISH = /* glsl */ `
   gl_FragColor.rgb = roughen(gl_FragColor.rgb);`;
 
 // And everything that's only ever high up.
-const SKY = /* glsl */ `
+export const SKY = /* glsl */ `
   vec3 sky(vec3 d) {
     float up = max(d.y, 0.), round = acos(clamp(dot(d, SUN), -1., 1.));
     vec3 c = haze(d);
@@ -49,7 +47,7 @@ const SKY = /* glsl */ `
     vec2 high = d.xz / (up + .25);
     float fold = sin(high.x * 1.7 + 1.9 * sin(high.y * .8 + .5)) + .6 * sin(high.y * 2.3 + 1.6 * sin(high.x * 1.1 + 2.)) + .35 * sin(high.x * 4.1 - high.y * 3.3);
     vec3 pearl = .5 + .5 * cos(fold * 2.2 + round * 5. + vec3(0., 2.1, 4.2));
-    return c * (1. - (1. - pearl) * .13 * smoothstep(-.9, 1.1, fold) * smoothstep(.0, .35, up) * smoothstep(.12, .5, round));
+    return c * (1. - (1. - pearl) * (.13 + .08 * uStrain) * smoothstep(-.9, 1.1, fold) * smoothstep(.0, .35, up) * smoothstep(.12, .5, round));
   }`;
 
 export class Shell {

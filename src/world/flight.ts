@@ -17,6 +17,7 @@ export const STEPS = [
 ] as const;
 
 export const LENGTH = 29;
+export const STOP = 17; // where the figure stops walking
 
 /** Where in a project its name reads straight, in screens from the project's start. */
 export const READ = 1.2;
@@ -24,15 +25,20 @@ export const projectStart = (k: number) => 2 + 3 * k;
 
 const CHANGE = 2.6; // where one project's name makes way for the next, out of sight
 
-// One stretch per project, each stronger than the last. [starts, peaks, gone], in screens from the project's start.
-// Most of it is the view opening wide while you fly in: everything ahead shrinks away together, and the snow beside you races by.
+// The world bends once per project, each time further than the last. [starts, peaks, gone], in screens from the project's start.
+// curl is how far round the land has come where the figure is, and twist is how far it's rolled over, both in radians.
 const STRETCHES = [
-  { when: [1.65, 2.55, 3.4], pull: 0.1, widen: 13, bend: 0, strain: 0.4 },
-  { when: [1.65, 2.6, 3.45], pull: 0.2, widen: 21, bend: 0, strain: 0.55 },
-  { when: [1.65, 2.65, 3.5], pull: 0.3, widen: 28, bend: 0, strain: 0.7 },
-  { when: [1.65, 2.7, 3.55], pull: 0.355, widen: 33, bend: 0.5, strain: 0.85 },
-  { when: [1.5, 2.35, 2.95], pull: 0.5, widen: 41, bend: 1, strain: 1 }, // takes the last name's letters with it, then goes slack
+  { when: [1.7, 2.35, 3.3], curl: 0.2, twist: 0, widen: 3, strain: 0.35 },
+  { when: [1.7, 2.4, 3.3], curl: 0.5, twist: -0.16, widen: 7, strain: 0.5 },
+  { when: [1.7, 2.45, 3.35], curl: 0.75, twist: 0.5, widen: 12, strain: 0.65 },
+  { when: [1.65, 2.45, 3.4], curl: 1.25, twist: -0.42, widen: 18, strain: 0.8 },
+  { when: [1.5, 2.2, 2.95], curl: 1.7, twist: 0.35, widen: 27, strain: 1 }, // then it goes slack
 ] as const;
+// While it's bent, a whole new piece of land wells up between you and the figure.
+const GROWS = [[1.8, 2.85], [1.8, 2.85], [1.8, 2.85], [1.75, 2.85], [1.55, 2.3]] as const;
+const LAST = 0.6; // the last piece never finishes
+export const GROWN = 4 + LAST;
+const SLACK = [2.3, 2.97] as const; // and the last time, most of it goes again
 
 const LINES = [[18, 19], [19, 20], [20, 21], [24.5, 25.5], [25.5, 26], [26, LENGTH + 1]] as const;
 const APPEAR = 0.15;
@@ -45,13 +51,17 @@ export interface Moment {
   project: number;
   /** 0 to 1: how far they've come up. */
   rise: number;
-  /** How much longer the ground ahead is: 1 means twice as long. */
-  pull: number;
-  /** 0 to 1: how far the horizon bends. */
-  bend: number;
+  /** How far round the land has curled where the figure is, in radians, and how far it's rolled to the side. */
+  curl: number;
+  twist: number;
+  /** How many pieces of land have been added between you and the figure, and how much the latest one looks new. */
+  grown: number;
+  fresh: number;
+  /** 0 to 1: how much the world has let go, at the very end. */
+  slack: number;
   /** Degrees added to the view. */
   widen: number;
-  /** 0 to 1: how hard the picture itself is being pulled. */
+  /** 0 to 1: how unreal it all looks. */
   strain: number;
   /** 1 walking, 0 standing. */
   walk: number;
@@ -75,25 +85,31 @@ export function momentAt(place: number): Moment {
   const p = clamp(place, 0, LENGTH);
   const project = clamp(Math.floor((p - 2 + (3 - CHANGE)) / 3), 0, 4);
 
-  let pull = 0, widen = 0, bend = 0, strain = 0;
+  let curl = 0, twist = 0, widen = 0, strain = 0, grown = 0, fresh = 0;
   STRETCHES.forEach((stretch, k) => {
     const [starts, peaks, gone] = stretch.when, t = p - projectStart(k);
     const strength = ramp(starts, peaks, t) * (1 - ramp(peaks, gone, t));
-    pull += stretch.pull * strength;
+    curl += stretch.curl * strength;
+    twist += stretch.twist * strength;
     widen += stretch.widen * strength;
-    bend += stretch.bend * strength;
     strain += stretch.strain * strength;
+    const piece = ramp(GROWS[k][0], GROWS[k][1], t);
+    grown += k < 4 ? piece : LAST * piece;
+    if (t > GROWS[k][0]) fresh = ramp(0.15, 0.85, piece);
   });
 
   return {
     p,
     project,
     rise: ramp(0.35, 1.15, p - projectStart(project)),
-    pull,
+    curl,
+    twist,
+    grown,
+    fresh,
+    slack: ramp(14 + SLACK[0], 14 + SLACK[1], p),
     widen,
-    bend,
     strain,
-    walk: 1 - ramp(17, 17.1, p),
+    walk: 1 - ramp(STOP, STOP + 0.1, p),
     turn: ramp(17.35, 17.95, p),
     idle: keyed(IDLE, p),
     lines: LINES.map(([from, to]) => ramp(from, from + APPEAR, p) * (1 - ramp(to - APPEAR, to, p))),

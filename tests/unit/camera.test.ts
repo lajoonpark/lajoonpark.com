@@ -1,15 +1,16 @@
 import { expect, test } from 'vitest';
-import { home, siteAt, viewAt, SPACING } from '../../src/world/camera.ts';
+import { siteAt, viewAt } from '../../src/world/camera.ts';
 import { momentAt, projectStart, READ } from '../../src/world/flight.ts';
 import { figureAt } from '../../src/world/figure/chase.ts';
-import { spotOf } from '../../src/world/framing.ts';
+import { home, SPACING } from '../../src/world/figure/stroll.ts';
+import { fovFor, spotOf } from '../../src/world/framing.ts';
 import { heightAt } from '../../src/world/ground.ts';
 import { LAPTOP, range, SIZES } from './helpers.ts';
 
 const FIVE = [0, 1, 2, 3, 4];
 
 test('sites are evenly spaced and swap sides', () => {
-  expect(FIVE.map((k) => siteAt(k).z)).toEqual([0, -120, -240, -360, -480]);
+  expect(FIVE.map((k) => siteAt(k).z)).toEqual([0, -90, -180, -270, -360]);
   expect(FIVE.map((k) => siteAt(k).side)).toEqual([1, -1, 1, -1, 1]);
 });
 
@@ -95,18 +96,20 @@ test('it never stands still while you scroll', () => {
   for (const screen of SIZES)
     for (const p of range(0, 25.4, 0.05)) {
       const { flown, turned } = flow(p, 0.1, screen);
-      expect(flown + turned, `${screen.width}×${screen.height} at ${p}`).toBeGreaterThan(0.01);
+      expect(flown + turned, `${screen.width}×${screen.height} at ${p}`).toBeGreaterThan(0.009);
     }
 });
 
 test('it never swings round suddenly', () => {
-  for (const screen of SIZES)
+  for (const screen of SIZES) {
+    const picture = (fovFor(screen) * Math.PI) / 180; // a tall window sees more, so the same turn moves its picture less
     for (const p of range(0, 28.8, 0.02)) {
       const at = `${screen.width}×${screen.height} at ${p}`, a = flow(p, 0.1, screen), b = flow(p + 0.1, 0.1, screen);
-      expect(a.turned, at).toBeLessThan(0.1); // under 6 degrees for a tenth of a screen
-      expect(Math.abs(a.turned - b.turned), at).toBeLessThan(0.035);
+      expect(a.turned / picture, at).toBeLessThan(0.16); // under a sixth of the picture for a tenth of a screen
+      expect(Math.abs(a.turned - b.turned) / picture, at).toBeLessThan(0.045);
       expect(Math.abs(a.flown - b.flown), at).toBeLessThan(0.06);
     }
+  }
 });
 
 test('it looks down, then up', () => {

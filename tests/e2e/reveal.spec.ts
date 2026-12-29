@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import sharp from 'sharp';
-import { home, viewAt } from '../../src/world/camera.ts';
+import { viewAt } from '../../src/world/camera.ts';
+import { home } from '../../src/world/figure/stroll.ts';
 import { spotOf } from '../../src/world/framing.ts';
 import type { Vec3 } from '../../src/world/math.ts';
 import { open, picture } from './helpers.ts';

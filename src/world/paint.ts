@@ -1,6 +1,6 @@
 import {
-  LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial,
-  WebGLRenderTarget, type Texture, type WebGLRenderer, type Wrapping,
+  LinearFilter, LinearMipmapLinearFilter, Mesh, OrthographicCamera, PlaneGeometry, RepeatWrapping, Scene, ShaderMaterial, UnsignedByteType,
+  WebGLRenderTarget, type Texture, type TextureDataType, type WebGLRenderer, type Wrapping,
 } from 'three';
 
 /** Tileable noise, for pictures that repeat. `period` is how many bumps there are before it repeats. */
@@ -20,10 +20,11 @@ export const NOISE = /* glsl */ `
 /** A picture made on the graphics chip, once. `glsl` defines `vec4 paint(vec2 uv)`, with uv from 0 to 1. */
 export function paint(
   renderer: WebGLRenderer, width: number, height: number, glsl: string, wrapX: Wrapping = RepeatWrapping,
+  type: TextureDataType = UnsignedByteType,
 ): Texture {
   const target = new WebGLRenderTarget(width, height, {
     depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter,
-    wrapS: wrapX, wrapT: RepeatWrapping, anisotropy: 4,
+    wrapS: wrapX, wrapT: RepeatWrapping, anisotropy: 4, type,
   });
   const material = new ShaderMaterial({
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',

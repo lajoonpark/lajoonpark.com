@@ -142,8 +142,7 @@ article a,
 [data-mode='full'] #hint {
   display: block;
   position: fixed;
-  inset: auto 0 calc(var(--edge) + env(safe-area-inset-bottom));
-  text-align: center;
+  inset: auto auto calc(var(--edge) + env(safe-area-inset-bottom)) var(--edge); /* clear of the footprints */
 }
 
 /* Still there for screen readers and search engines. */

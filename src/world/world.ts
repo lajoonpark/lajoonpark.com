@@ -1,6 +1,8 @@
 import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import { Specks } from './air.ts';
 import { viewAt } from './camera.ts';
+import { figureAt, walkedTo } from './figure/chase.ts';
+import { Figure } from './figure/figure.ts';
 import { momentAt } from './flight.ts';
 import { half, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
@@ -12,6 +14,7 @@ export class World {
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(36, 1, 0.05, 3000);
   private readonly ground: Ground;
+  private readonly figure = new Figure();
   private readonly shell = new Shell();
   private readonly specks = new Specks();
   private readonly way = new Vector3();
@@ -19,8 +22,13 @@ export class World {
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.ground = new Ground(this.renderer);
-    this.scene.add(this.ground.mesh, this.shell.mesh, this.specks.points);
+    this.ground = new Ground(this.renderer, this.figure.shadow.uniforms);
+    this.scene.add(this.figure.group, this.ground.mesh, this.shell.mesh, this.specks.points);
+  }
+
+  /** Everything the first picture can't do without. */
+  load() {
+    return this.figure.load();
   }
 
   /** `dots` is how many dots to draw for each point on the screen. */
@@ -47,7 +55,10 @@ export class World {
     camera.getWorldDirection(this.way);
     air.uEye.value.copy(camera.position);
 
-    this.ground.update(moment);
+    const { spot } = figureAt(p, this.screen);
+    this.figure.update(moment, spot, time);
+    this.figure.drawShadow(this.renderer, spot);
+    this.ground.update(moment, walkedTo(p, this.screen));
     this.shell.update(camera);
     this.specks.update(view.eye, this.way, moment.idle, time, this.renderer.domElement.height, half(view.fov));
     this.renderer.render(this.scene, camera);

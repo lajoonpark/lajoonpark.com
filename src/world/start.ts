@@ -16,8 +16,9 @@ export interface Inspect {
 const page = document.documentElement;
 const COVER = 0.22; // seconds of white before a big jump arrives
 
-function fly(canvas: HTMLCanvasElement) {
+async function fly(canvas: HTMLCanvasElement) {
   const world = new World(canvas);
+  await world.load();
   let screenful = 1; // one screen of scrolling. The canvas doesn't shrink when a phone's address bar shows, so neither does this.
   const place = () => clamp(window.scrollY / screenful, 0, LENGTH);
 
@@ -78,10 +79,8 @@ function fly(canvas: HTMLCanvasElement) {
 }
 
 if (page.dataset.mode === 'full') {
-  try {
-    fly(document.querySelector<HTMLCanvasElement>('#world')!);
-  } catch (error) {
+  fly(document.querySelector<HTMLCanvasElement>('#world')!).catch((error) => {
     console.info('No 3D here, so this is the plain page.', error);
     page.dataset.mode = 'plain';
-  }
+  });
 }

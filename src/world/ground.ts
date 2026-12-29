@@ -1,5 +1,7 @@
-import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, Mesh, ShaderMaterial, type WebGLRenderer } from 'three';
 import { siteAt } from './camera.ts';
+import { TRAIL } from './figure/trail.ts';
+import { SHADE, type Shade } from './figure/shade.ts';
 import type { Moment } from './flight.ts';
 import { ramp } from './math.ts';
 import { paint } from './paint.ts';
@@ -41,6 +43,31 @@ const RIPPLES = /* glsl */ `
     return vec4(slope / 20. + .5, 0., 1.);
   }`;
 
+// Two steps of footprints, one metre across and a metre and a half along: slopes, and the shade inside them.
+const PRINTS = /* glsl */ `
+  ${AIR}
+  float oval(vec2 p, vec2 size) { return (length(p / size) - 1.) * min(size.x, size.y); }
+  float melt(float a, float b, float k) { float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
+  float print(vec2 p) { // toes towards -y
+    float d = melt(oval(p - vec2(0, .085), vec2(.043, .06)), oval(p + vec2(.004, .065), vec2(.056, .1)), .05);
+    float rough = noise(p * 19. + 40., vec2(97)) * .012;
+    return -.062 * (1. - smoothstep(-.014, .012, d + rough)) + (.012 + rough) * exp(-pow((d - .03) / .02, 2.));
+  }
+  float depth(vec2 at) { // metres
+    float worn = -.012 * exp(-at.x * at.x / .03) + noise(at * vec2(8, 8), vec2(8, 12)) * .012 * exp(-at.x * at.x / .05);
+    vec2 left = vec2(at.x + .13, at.y - .375), right = vec2(.13 - at.x, at.y - 1.125);
+    return worn + print(left) + print(right) + print(left - vec2(0, 1.5)) + print(right + vec2(0, 1.5));
+  }
+  vec4 paint(vec2 uv) {
+    vec2 at = vec2(uv.x - .5, uv.y * 1.5), e = vec2(.004, 0), low = normalize(SUN.xz);
+    vec2 slope = vec2(depth(at + e.xy) - depth(at - e.xy), depth(at + e.yx) - depth(at - e.yx)) / (2. * e.x);
+    float here = depth(at), dark = 0.;
+    for (float s = .008; s < .14; s += .008)
+      dark = max(dark, smoothstep(0., .012, depth(at + low * s) - here - s * SUN.y / length(SUN.xz)));
+    float edge = smoothstep(.5, .42, abs(at.x));
+    return vec4(slope * edge / 6. + .5, dark * edge, 1.);
+  }`;
+
 /** Where across the snow a coarse grid turns fine: close together near the middle, further and further apart outside it. */
 function spread(from: number, to: number, fine: number, least: number, most: number): number[] {
   const at: number[] = [];
@@ -54,10 +81,13 @@ export class Ground {
   readonly mesh: Mesh;
   private readonly uniforms;
 
-  constructor(renderer: WebGLRenderer) {
+  constructor(renderer: WebGLRenderer, shade: Shade) {
     this.uniforms = {
       ...air,
+      ...shade,
       uSite: { value: 0 },
+      uWalked: { value: 0 },
+      uPrints: { value: paint(renderer, 512, 768, PRINTS, ClampToEdgeWrapping) },
       uRipples: { value: paint(renderer, 1024, 1024, RIPPLES) },
     };
     const xs = spread(-20, 20, 0.4, -1100, 1100), zs = spread(-24, 24, 0.4, -1500, 190);
@@ -87,15 +117,22 @@ export class Ground {
           }`,
         fragmentShader: /* glsl */ `
           ${AIR}
-          uniform sampler2D uRipples;
+          ${TRAIL}
+          ${SHADE}
+          uniform sampler2D uRipples, uPrints;
+          uniform float uWalked;
           varying vec3 vAt;
           varying vec2 vSlope;
           vec2 ripple(vec2 p, float size, float deep) { return (texture(uRipples, p / size).xy - .5) * 20. * deep / size; }
           void main() {
             vec2 p = vAt.xz;
             vec2 slope = vSlope + ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55);
-            float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.);
-            gl_FragColor = vec4(mist(SKYLIGHT + SUNLIGHT * sun, vAt), 1.);
+            vec4 print = texture(uPrints, vec2(p.x - trailAt(p.y) + .5, p.y / 1.5));
+            float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
+            slope += (print.xy - .5) * 6. * walked;
+            float dark = max(print.z * walked, shadeAt(vAt));
+            float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.) * (1. - dark);
+            gl_FragColor = vec4(mist(SKYLIGHT * (1. - .12 * dark) + SUNLIGHT * sun, vAt), 1.);
             ${FINISH}
           }`,
       }),
@@ -103,7 +140,9 @@ export class Ground {
     this.mesh.frustumCulled = false;
   }
 
-  update(moment: Moment) {
+  /** `walked` is how far along z the figure has come. */
+  update(moment: Moment, walked: number) {
+    this.uniforms.uWalked.value = walked;
     this.uniforms.uSite.value = siteAt(moment.project).z; // the ground repeats, so nobody sees it move on
   }
 }

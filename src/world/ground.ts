@@ -9,40 +9,88 @@ import { AIR, air, FINISH } from './shell.ts';
 import { SPACE, type Space } from './space.ts';
 import { WARP, warp } from './warp.ts';
 
-/** How high the snow is. It repeats with every project, and lies flat where the flight opens and where it ends. */
-export function heightAt(x: number, z: number): number {
+// Snow heaped over whatever's under it, in every stretch of SPACING metres: [x, z, how wide, how high]. All well clear of the trail.
+const MOUNDS = [
+  [17, 22, 10.3, 2.1], [25, 29, 12.6, 3.6], [14, 33, 5.2, 0.9], [38, 58, 19.5, 5.2], [19, 71, 8.6, 1.5], [30, 92, 14.9, 3.1], [15, 104, 6.3, 1],
+  [-16, 8, 8.6, 1.7], [-29, 17, 16.1, 4.2], [-15, 46, 5.8, 0.8], [-24, 52, 11.5, 2.8], [-41, 77, 20.7, 5.6], [-18, 88, 9.8, 2], [-27, 111, 12.6, 2.7],
+] as const;
+// Long drifts with a soft edge, the way wind leaves them: [middle, how far it wanders, times round, where it starts, how high]
+const DRIFTS = [[8.5, 2.6, 1, 0.7, 0.75], [-10, 3.2, 1, 3.4, 0.95], [27, 5, 2, 1.9, 1.3]] as const;
+const GENTLE = 5.5, STEEP = 1.5; // metres from its crest to the snow, on the side the wind comes from and on the other
+
+// The snow in two parts: [nearly flat, heaped]. Both repeat with every project.
+function snowAt(x: number, z: number): [level: number, heaped: number] {
   const a = (z * Math.PI) / 60; // once round every SPACING
-  const wild = ramp(60, 25, z) * ramp(-518, -490, z);
-  const drift = Math.sin(x * 0.11 + 1.3 + 0.9 * Math.sin(a * 2 + 0.4)) * Math.sin(a * 4 + x * 0.05 + 0.6);
+  const level = 0.06 * Math.sin(x * 0.07 + 0.5) * Math.sin(a * 5 + 1) + 0.05 * Math.sin(x * 0.16 + a * 3 + 2);
+  const swell = 0.22 * Math.sin(x * 0.09 + 1.3 + 0.9 * Math.sin(a * 2 + 0.4)) * Math.sin(a * 3 + x * 0.05 + 0.6);
   const hill = (0.5 + 0.5 * Math.sin(x * 0.045 + 1.1 * Math.sin(a + 0.8))) * (0.6 + 0.4 * Math.sin(a * 3 + x * 0.03));
-  const flat = 0.05 * Math.sin(x * 0.07 + 0.5) * Math.sin(a * 5 + 1);
-  return flat + wild * (0.16 * drift + 3.4 * ramp(5, 50, Math.abs(x)) * hill);
+  let high = swell + 3.4 * ramp(8, 55, Math.abs(x)) * hill;
+  if (Math.abs(x) > 70) return [level, high]; // past every mound and drift
+  const px = x + 1.5 * Math.sin(a * 6 + x * 0.13), pz = z + 1.8 * Math.sin(x * 0.27 - a * 2 + 1); // nothing snow covers is perfectly round
+  for (const [mx, mz, wide, tall] of MOUNDS) {
+    const dz = pz - mz - 120 * Math.round((pz - mz) / 120), r = 1 - ((px - mx) ** 2 + dz * dz) / (wide * wide);
+    if (r > 0) high += tall * r * r * (2 - r);
+  }
+  for (const [middle, wander, round, from, tall] of DRIFTS) {
+    const off = x - middle - wander * Math.sin(a * round + from), side = off * Math.sign(middle);
+    high += tall * (0.55 + 0.45 * Math.sin(a * 2 + from * 3)) * Math.exp(-((side / (side > 0 ? GENTLE : STEEP)) ** 2));
+  }
+  return [level, high];
 }
 
-// The same, for the graphics chip.
-export const HEIGHT = /* glsl */ `
-  float heightAt(vec2 p) {
+/** How high the snow is. It lies flat where the flight opens and where it ends. */
+export function heightAt(x: number, z: number): number {
+  const [level, heaped] = snowAt(x, z);
+  return level + ramp(60, 25, z) * ramp(-505, -480, z) * heaped;
+}
+
+const glsl = (v: number) => v.toFixed(4);
+// How much of the heaped snow there is.
+const WILD = /* glsl */ `float wildAt(float z) { return (1. - smoothstep(25., 60., z)) * smoothstep(-505., -480., z); }`;
+// The heaps again, for working out their shadows on the graphics chip.
+const HEAPED = /* glsl */ `
+  float mound(vec2 p, vec2 at, float wide, float tall) {
+    vec2 d = p - at;
+    d.y -= 120. * round(d.y / 120.);
+    float r = max(1. - dot(d, d) / (wide * wide), 0.);
+    return tall * r * r * (2. - r);
+  }
+  float drift(vec2 p, float a, float middle, float wander, float turns, float from, float tall) {
+    float side = (p.x - middle - wander * sin(a * turns + from)) * sign(middle);
+    return tall * (.55 + .45 * sin(a * 2. + from * 3.)) * exp(-pow(side / (side > 0. ? ${glsl(GENTLE)} : ${glsl(STEEP)}), 2.));
+  }
+  float heaped(vec2 p) {
     float a = p.y * ${(Math.PI / 60).toFixed(8)};
-    float wild = (1. - smoothstep(25., 60., p.y)) * smoothstep(-518., -490., p.y);
-    float drift = sin(p.x * .11 + 1.3 + .9 * sin(a * 2. + .4)) * sin(a * 4. + p.x * .05 + .6);
+    float swell = .22 * sin(p.x * .09 + 1.3 + .9 * sin(a * 2. + .4)) * sin(a * 3. + p.x * .05 + .6);
     float hill = (.5 + .5 * sin(p.x * .045 + 1.1 * sin(a + .8))) * (.6 + .4 * sin(a * 3. + p.x * .03));
-    float level = .05 * sin(p.x * .07 + .5) * sin(a * 5. + 1.);
-    return level + wild * (.16 * drift + 3.4 * smoothstep(5., 50., abs(p.x)) * hill);
+    float high = swell + 3.4 * smoothstep(8., 55., abs(p.x)) * hill;
+    vec2 q = p + vec2(1.5 * sin(a * 6. + p.x * .13), 1.8 * sin(p.x * .27 - a * 2. + 1.));
+    ${MOUNDS.map(([x, z, wide, tall]) => `high += mound(q, vec2(${glsl(x)}, ${glsl(z)}), ${glsl(wide)}, ${glsl(tall)});`).join('\n    ')}
+    ${DRIFTS.map((drift) => `high += drift(p, a, ${drift.map(glsl).join(', ')});`).join('\n    ')}
+    return high;
   }`;
 
-// Ripples the wind left, as slopes. Longer across than along, so you feel them go by.
-const RIPPLES = /* glsl */ `
+const WIDE = 128; // metres across that the shadows are worked out for
+// Where the heaps keep the sun off the snow, for one stretch of SPACING. 1 is full sun.
+const SHADOWS = /* glsl */ `
+  ${AIR}
+  ${HEAPED}
+  vec4 paint(vec2 uv) {
+    vec2 p = vec2((uv.x - .5) * ${WIDE}., uv.y * 120.), way = normalize(SUN.xz);
+    float here = heaped(p), climb = SUN.y / length(SUN.xz), sun = 1.;
+    for (float s = .3; s < 26.; s *= 1.13) sun = min(sun, .5 + (here + s * climb - heaped(p + way * s)) / (.12 + s * .16));
+    return vec4(vec3(smoothstep(0., 1., sun)), 1.);
+  }`;
+
+// Powder: soft lumps and fine grain, the same in every direction, as slopes.
+const POWDER = /* glsl */ `
   float rise(vec2 p) {
-    vec2 bend = vec2(noise(p * vec2(3, 4), vec2(3, 4)), noise(p * vec2(4, 3) + 7.3, vec2(4, 3)));
-    vec2 q = p * vec2(3, 9) + bend * vec2(.8, 1.4);
-    float crest = 1. - sqrt(.02 + pow(noise(q, vec2(3, 9)) * 1.6, 2.));
-    float blown = smoothstep(-.12, .3, noise(p * vec2(2, 3) + 3.1, vec2(2, 3)) + bend.x * .3); // only here and there
-    return crest * .55 * blown + noise(p * vec2(9, 19) + bend, vec2(9, 19)) * .13 * (.35 + blown) + noise(p * vec2(61, 73), vec2(61, 73)) * .016;
+    return noise(p * 5., vec2(5)) * .5 + noise(p * 13. + 3.7, vec2(13)) * .16 + noise(p * 47. + 9.1, vec2(47)) * .03 + noise(p * 211. + 1.3, vec2(211)) * .011;
   }
   vec4 paint(vec2 p) {
     float e = 1. / 1024.;
     vec2 slope = vec2(rise(p + vec2(e, 0)) - rise(p - vec2(e, 0)), rise(p + vec2(0, e)) - rise(p - vec2(0, e))) / (2. * e);
-    return vec4(slope / 20. + .5, 0., 1.);
+    return vec4(slope / 20. + .5, noise(p * 6. + 2.2, vec2(6)) * .5 + .5 + noise(p * 14. + 5.2, vec2(14)) * .2, 1.);
   }`;
 
 // Two steps of footprints, one metre across and a metre and a half along: slopes, and the shade inside them.
@@ -71,6 +119,14 @@ const PRINTS = /* glsl */ `
     return vec4(slope * edge / 6. + .5, dark * edge, 1.);
   }`;
 
+// Here and there a crystal catches the sun, and lets go of it as you move.
+const GLINT = /* glsl */ `
+  float glint(vec2 p, float far) {
+    vec2 square = floor(p * 64.), r = fract(sin(vec2(dot(square, vec2(127.1, 311.7)), dot(square, vec2(269.5, 183.3)))) * 43758.5453);
+    float lit = pow(.5 + .5 * sin(r.x * 40. + dot(uEye, vec3(3.1, 5.3, 1.7)) * (.6 + r.y)), 60.) * step(.82, r.y);
+    return lit * smoothstep(.3, .05, length(fract(p * 64.) - .3 - .4 * r)) * smoothstep(9., 2.5, far) * 1.2;
+  }`;
+
 /** Where across the snow a coarse grid turns fine: close together near the middle, further and further apart outside it. */
 function spread(from: number, to: number, fine: number, least: number, most: number): number[] {
   const at: number[] = [];
@@ -94,34 +150,53 @@ export class Ground {
       uSite: { value: 0 },
       uWalked: { value: 0 },
       uPrints: { value: paint(renderer, 1024, 1536, PRINTS, ClampToEdgeWrapping) },
-      uRipples: { value: paint(renderer, 1024, 1024, RIPPLES) },
+      uPowder: { value: paint(renderer, 1024, 1024, POWDER) },
+      uShadows: { value: paint(renderer, 1024, 960, SHADOWS, ClampToEdgeWrapping) },
+      uTime: { value: 0 },
     };
-    const xs = spread(-20, 20, 0.4, -1100, 1100), zs = spread(-24, 24, 0.4, -1500, 190);
-    const at = new Float32Array(xs.length * zs.length * 3), faces: number[] = [];
+    const xs = spread(-24, 24, 0.5, -1100, 1100), zs = spread(-150, 100, 0.7, -1500, 280);
+    const count = xs.length * zs.length, at = new Float32Array(count * 3), snow = new Float32Array(count * 2), faces: number[] = [];
     zs.forEach((z, j) => xs.forEach((x, i) => {
       const n = j * xs.length + i;
       at.set([x, 0, z], n * 3);
+      snow.set(snowAt(x, z), n * 2);
       if (i && j) faces.push(n - xs.length - 1, n - 1, n - xs.length, n - 1, n, n - xs.length);
     }));
+    // How steep each part is there, both ways: worked out once, because the snow never changes.
+    const steep = new Float32Array(count * 4), wide = xs.length;
+    for (let n = 0; n < count; n++) {
+      const i = n % wide, j = (n - i) / wide;
+      const left = i ? n - 1 : n, right = i < wide - 1 ? n + 1 : n, ahead = j ? n - wide : n, behind = j < zs.length - 1 ? n + wide : n;
+      const across = at[right * 3] - at[left * 3], along = at[behind * 3 + 2] - at[ahead * 3 + 2];
+      for (const part of [0, 1]) {
+        steep[n * 4 + part] = (snow[right * 2 + part] - snow[left * 2 + part]) / across;
+        steep[n * 4 + 2 + part] = (snow[behind * 2 + part] - snow[ahead * 2 + part]) / along;
+      }
+    }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(at, 3));
+    geometry.setAttribute('snow', new BufferAttribute(snow, 2));
+    geometry.setAttribute('steep', new BufferAttribute(steep, 4));
     geometry.setIndex(faces);
     this.mesh = new Mesh(
       geometry,
       new ShaderMaterial({
         uniforms: this.uniforms,
         vertexShader: /* glsl */ `
-          ${HEIGHT}
+          ${WILD}
           ${WARP}
           uniform float uSite;
+          attribute vec2 snow;
+          attribute vec4 steep;
           varying vec2 vSnow; // where it is on the snow, before any stretching
           varying vec3 vAt; // where it's drawn
           varying vec3 vSlope; // and how much longer it's been pulled
-          vec3 placed(vec2 p) { return warp(vec3(p.x, heightAt(p), p.y)); }
           void main() {
             vSnow = vec2(position.x, position.z + uSite);
-            vAt = placed(vSnow);
-            vec3 right = placed(vSnow + vec2(.3, 0)) - vAt, back = placed(vSnow + vec2(0, .3)) - vAt;
+            vec2 much = vec2(1., wildAt(vSnow.y));
+            vec3 at = vec3(vSnow.x, dot(snow, much), vSnow.y);
+            vAt = warp(at);
+            vec3 right = warp(at + vec3(.3, .3 * dot(steep.xy, much), 0.)) - vAt, back = warp(at + vec3(0., .3 * dot(steep.zw, much), .3)) - vAt;
             vSlope = vec3(right.y / right.x, back.y / back.z, back.z / .3);
             gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
           }`,
@@ -130,28 +205,33 @@ export class Ground {
           ${TRAIL}
           ${SHADE}
           ${SPACE}
-          uniform sampler2D uRipples, uPrints;
-          uniform float uWalked, uReach, uStars;
+          uniform sampler2D uPowder, uPrints, uShadows;
+          uniform float uWalked, uStars, uTime;
           varying vec2 vSnow;
           varying vec3 vAt, vSlope;
-          const float WRINKLE = 1.8;
-          vec2 ripple(vec2 p, float size, float deep) { return (texture(uRipples, p / size).xy - .5) * 20. * deep / size; }
+          vec2 powder(vec2 p, float size, float deep) { return (texture(uPowder, p / size).xy - .5) * 20. * deep / size; }
+          ${WILD}
+          ${GLINT}
           void main() {
             vec2 p = vSnow;
-            vec2 slope = ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55) + ripple(p, 1.9, .009);
+            float far = length(vAt - uEye);
+            vec2 slope = powder(p, 31., .16) + powder(p + 3.1, 6.1, .035) + powder(p, 1.7, .012);
             vec4 print = texture(uPrints, vec2(p.x - trailAt(p.y) + .5, p.y / 1.5));
             float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
             slope += (print.xy - .5) * 6. * walked;
             slope = vSlope.xy + slope / vec2(1., vSlope.z); // pulled flat, along with the snow
-            // Pulled tight, it wrinkles like cloth, and every wrinkle runs to the figure.
-            vec2 off = vAt.xz - uFeet.xz;
-            float far = length(off) + .01;
-            float fold = texture(uRipples, vec2(far / 210., atan(off.x, off.y) * 6.5)).y - .5;
-            float tight = (vSlope.z - 1.) * smoothstep(8., 50., (uEye.z - vAt.z) / uReach) * smoothstep(-15., 5., off.y);
-            slope += vec2(off.y, -off.x) / far * fold * tight * WRINKLE;
             float shadow = shadeAt(vAt), dark = max(print.z * walked, shadow);
-            float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.) * (1. - dark);
-            vec3 c = mist(SKYLIGHT * (1. - .12 * dark) + SUNLIGHT * sun, vAt);
+            float open = mix(1., texture(uShadows, vec2(p.x / ${WIDE}. + .5, p.y / 120.)).r, wildAt(p.y) * smoothstep(${WIDE / 2}., ${WIDE / 2 - 12}., abs(p.x)));
+            vec3 n = normalize(vec3(-slope.x, 1., -slope.y));
+            float sun = max(dot(n, SUN) * .88 + .055, 0.) * open * (1. - dark); // light gets a little way into snow, so it wraps round
+            vec3 c = SKYLIGHT * (.86 + .14 * n.y) * (1. - .16 * dark) + SUNLIGHT * sun;
+            c += glint(p, far) * open * (1. - dark);
+            c -= log(1. + exp((c - 1.) * 14.)) / 14.; // so the brightest slopes keep their shape
+            // Thin veils of blown snow, sliding along just above the ground.
+            vec2 wind = vec2(uTime * .9, uTime * .35);
+            float veil = texture(uPowder, (p + wind) / vec2(150., 60.)).z * texture(uPowder, (p + wind * 1.7) / vec2(61., 37.) + .4).z;
+            c = mix(c, HAZE, smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6);
+            c = mist(c, vAt);
             float hole = (1. - pow(1. - uStars, 4.)) * smoothstep(.25, .8, shadow); // its shadow is the same hole as it is
             if (hole > 0.) c = mix(c, space(vAt - uEye), hole);
             gl_FragColor = vec4(c, 1.);
@@ -163,7 +243,8 @@ export class Ground {
   }
 
   /** `walked` is how far along z the figure has come. */
-  update(moment: Moment, walked: number) {
+  update(moment: Moment, walked: number, time: number) {
+    this.uniforms.uTime.value = time;
     this.uniforms.uWalked.value = walked;
     this.uniforms.uStars.value = moment.shadowStars;
     this.uniforms.uSite.value = siteAt(moment.project).z; // the ground repeats, so nobody sees it move on

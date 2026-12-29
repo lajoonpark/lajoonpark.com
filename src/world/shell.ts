@@ -12,17 +12,20 @@ export const air: Record<string, IUniform> = { uEye: { value: new Vector3() } };
 export const AIR = /* glsl */ `
   uniform vec3 uEye;
   const vec3 SUN = vec3(${SUN.map((v) => v.toFixed(5)).join(', ')});
-  const vec3 SUNLIGHT = vec3(.70, .685, .665), SKYLIGHT = vec3(.575, .60, .645); // white where the two meet on flat snow
+  // Warm sun, blue shade: white where the two meet on flat snow.
+  const vec3 SUNLIGHT = vec3(1.02, .87, .59), SKYLIGHT = vec3(.50, .575, .72), HAZE = vec3(.92, .925, .96);
 
-  vec3 sky(vec3 d) {
-    float up = max(d.y, 0.), near = max(dot(d, SUN), 0.);
-    vec3 c = mix(vec3(.925, .925, .925), vec3(.79, .82, .86), 1. - exp(-up * 1.9));
-    return c + vec3(.075, .07, .06) * pow(near, 5.);
+  // The low sky, which everything far away fades into.
+  vec3 haze(vec3 d) {
+    float up = max(d.y, 0.), near = max(dot(d, SUN), 0.), near2 = near * near;
+    vec3 c = mix(vec3(.915, .925, .945), vec3(.66, .745, .90), 1. - exp(-up * 1.7));
+    c = mix(c, vec3(.93, .885, .93), .5 * smoothstep(-.2, 1., -dot(normalize(d.xz + 1e-4), normalize(SUN.xz))) * exp(-up * 3.)); // a blush across from the sun
+    return c + (1. - c) * vec3(1., .93, .84) * .85 * near2 * near2 * near2 * near;
   }
   vec3 mist(vec3 colour, vec3 at) {
     vec3 to = at - uEye;
-    float far = length(to), k = far * .0045;
-    return mix(sky(to / far), colour, exp(-k * k));
+    float far = length(to), k = far * .0056;
+    return mix(haze(to / far), colour, exp(-k * k));
   }
   // Whites this close together show steps on most screens, unless they're roughened a little.
   vec3 roughen(vec3 c) {
@@ -30,8 +33,24 @@ export const AIR = /* glsl */ `
   }`;
 
 export const FINISH = /* glsl */ `
-  #include <colorspace_fragment>
+  gl_FragColor = sRGBTransferOETF(gl_FragColor); // the lens works in the screen's own colours
   gl_FragColor.rgb = roughen(gl_FragColor.rgb);`;
+
+// And everything that's only ever high up.
+const SKY = /* glsl */ `
+  vec3 sky(vec3 d) {
+    float up = max(d.y, 0.), round = acos(clamp(dot(d, SUN), -1., 1.));
+    vec3 c = haze(d);
+    c += (1. - c) * vec3(1., .93, .84) * .6 * exp(-pow(round / .075, 2.));
+    // The ring that ice in the air makes round the sun, 22 degrees out: red inside, blue outside.
+    vec3 ring = exp(-pow((vec3(round) - vec3(.380, .392, .406)) / vec3(.014, .017, .024), vec3(2.)));
+    c += (1. - c) * ring * .4 * smoothstep(-.02, .12, d.y);
+    // Mother-of-pearl: cloud so thin and high that it only shows as colour.
+    vec2 high = d.xz / (up + .25);
+    float fold = sin(high.x * 1.7 + 1.9 * sin(high.y * .8 + .5)) + .6 * sin(high.y * 2.3 + 1.6 * sin(high.x * 1.1 + 2.)) + .35 * sin(high.x * 4.1 - high.y * 3.3);
+    vec3 pearl = .5 + .5 * cos(fold * 2.2 + round * 5. + vec3(0., 2.1, 4.2));
+    return c * (1. - (1. - pearl) * .13 * smoothstep(-.9, 1.1, fold) * smoothstep(.0, .35, up) * smoothstep(.12, .5, round));
+  }`;
 
 export class Shell {
   readonly mesh: Mesh;
@@ -51,6 +70,7 @@ export class Shell {
           }`,
         fragmentShader: /* glsl */ `
           ${AIR}
+          ${SKY}
           varying vec3 vWay;
           void main() {
             gl_FragColor = vec4(sky(normalize(vWay)), 1.);

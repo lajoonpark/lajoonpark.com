@@ -15,10 +15,10 @@ export default defineConfig({
   workers: 3, // more than this and the graphics chip is the bottleneck
   timeout: 60_000,
   reporter: [['list']],
-  use: { baseURL: 'http://localhost:4321' },
+  use: { baseURL: 'http://localhost:4329' },
   webServer: {
-    command: 'astro build && astro preview --port 4321 --ignore-lock',
-    url: 'http://localhost:4321',
+    command: 'astro build && astro preview --port 4329 --ignore-lock',
+    url: 'http://localhost:4329',
     reuseExistingServer: false,
     timeout: 120_000,
   },

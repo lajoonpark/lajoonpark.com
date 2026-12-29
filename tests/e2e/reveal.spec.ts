@@ -20,19 +20,19 @@ async function dotsAround(page: Page, shot: Buffer, p: number, from: Vec3, size:
 
 test('there are stars in its shadow', async ({ page }) => {
   await open(page);
-  // Right in the middle of one leg's shadow, clear of the snow either side of it.
-  const dots = (await dotsAround(page, await picture(page, 22.6), 22.6, [0.17, 0, 0.9], 0.04)).sort((a, b) => a - b);
+  // Right in the middle of its shadow, clear of the snow either side of it.
+  const dots = (await dotsAround(page, await picture(page, 22.6), 22.6, [0.32, 0, 0.9], 0.08)).sort((a, b) => a - b);
   expect(dots[Math.floor(dots.length * 0.95)]).toBeLessThan(0x60); // deep space, nearly all of it
   expect(dots[dots.length - 1]).toBeGreaterThan(0x90); // and stars
 });
 
 test('its body is a window: the stars stay put when it moves', async ({ page }) => {
   await open(page);
-  const chest = (shot: Buffer) => dotsAround(page, shot, 24.4, [0, 1.38, 0.1], 0.12);
+  const chest = (shot: Buffer) => dotsAround(page, shot, 24.4, [0, 1.2, 0.1], 0.12);
   const still = await chest(await picture(page, 24.4));
   await page.evaluate(() => window.flight!.nudge(0.05));
   const moved = await chest(await picture(page, 24.4));
   const off = still.map((v, i) => Math.abs(v - moved[i])).sort((a, b) => a - b);
-  expect(Math.max(...still) - Math.min(...still)).toBeGreaterThan(90); // there's something in there to compare
+  expect(Math.max(...still) - Math.min(...still)).toBeGreaterThan(60); // there's something in there to compare
   expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(14);
 });

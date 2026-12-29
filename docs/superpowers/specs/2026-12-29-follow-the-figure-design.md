@@ -68,7 +68,8 @@ It says nothing until it turns around. Silence through the projects is what make
 
 - The scroll position decides the picture, always. Scrolling back undoes everything, including the rise and the break. You can stop anywhere and the picture still looks finished.
 - Small idle movement carries on by itself: the figure walking, a slight sway, a few drifting snow specks. Nothing in the story advances on its own.
-- The page never blocks, grabs or snaps the scroll. The view follows with the same heavy, gliding smoothness as the snow test.
+- The page never blocks, grabs or snaps the scroll. The view follows like something heavy in the air: however uneven the scrolling, it comes out as one long glide. Only links and keys that jump far cut through white.
+- Wherever you scroll, something moves. The view never stands still and then hurries.
 
 ### The camera is a bird
 
@@ -79,9 +80,10 @@ It says nothing until it turns around. Silence through the projects is what make
 ### The figure
 
 - Pure black, and the only black thing in the white world. Nothing else goes darker than mid-grey except the project objects, which are the only colour, and the small page text, which is dark grey.
-- Simple and generic: a smooth human shape, no clothes, no hair. Up close there's only a hint of a face, like an unfinished statue. Not realistic.
+- Simple and generic: a tall, smooth human shape in a long plain robe, no hair. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
+- It always walks at the same unhurried pace. It isn't running from you: only the world changes.
 - It always walks, even when you stop scrolling, until the stop in step 4.
-- It has to be findable at all times from the opening to the turn: never smaller than 14 pixels tall, never hidden behind an object or a name.
+- It has to be findable at all times from the opening to the turn: never smaller than 12 pixels tall (9 on windows under 700 tall), never hidden behind an object or a name.
 - A black shape looks the same from the front and the back, so the turn has to show through its side view, its shadow and the stillness before it. By then it should be 5–8% of the screen's height.
 - Up close, its body is a window and not a pattern painted on. The stars inside stay where they are while the body moves across them, and they're the same space that's behind the white.
 - In space it keeps a thin outline of light, so it doesn't disappear.
@@ -96,7 +98,14 @@ Each one is stronger than the last, so it never feels like the same trick five t
 4. The horizon starts to bend.
 5. The whole world pulls, and the last project's letters stretch with it. Then it goes slack, and that's the stop.
 
+You can see it on the screen itself: the picture is dragged outwards from the figure, its colours come slightly apart, and threads of ice, lilac and rose light are drawn out of the middle. The view opens wide at the same time, so everything ahead shrinks away together. The figure stays sharp and black through all of it.
+
 It must read as the world resisting, not as broken scrolling. So the ground right under you always moves at the speed you scroll, and only the distance ahead stretches.
+
+### The snow and the air
+
+- The snow is smooth: big soft mounds, long wind-carved drifts, pale blue shade and a fine powder grain. No ripples and no wrinkles, ever. Lajoon's photo of real snow is the model.
+- It should feel ethereal: mother-of-pearl colours high in the sky, a ring of light round the sun, thin veils of blown snow, and light that bleeds softly over every edge.
 
 ### Project names: made of snow
 

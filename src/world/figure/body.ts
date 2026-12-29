@@ -2,7 +2,7 @@
 
 export interface Body {
   position: Float32Array; // metres
-  normal: Int8Array; // 4 each, the last unused
+  normal: Int8Array; // 4 each. The last is 127 for cloth and 0 for feet
   bones: Uint8Array; // 4 each
   weights: Uint8Array; // 4 each, adding up to 255
   index: Uint16Array;

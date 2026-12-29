@@ -93,9 +93,11 @@ export const SPACE = /* glsl */ `
 export class Space {
   readonly uniforms: { uSpace: IUniform<CubeTexture>; uDot: IUniform<number> };
   private readonly target: WebGLCubeRenderTarget;
+  private readonly renderer: WebGLRenderer;
   private done = 0;
 
-  constructor(private readonly renderer: WebGLRenderer, size: number) {
+  constructor(renderer: WebGLRenderer, size: number) {
+    this.renderer = renderer;
     this.target = new WebGLCubeRenderTarget(size, {
       type: UnsignedByteType, depthBuffer: false, generateMipmaps: false, minFilter: LinearFilter, magFilter: LinearFilter,
     });

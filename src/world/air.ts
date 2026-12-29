@@ -1,5 +1,5 @@
 // A few pale specks of snow in the air. They're what tells you how fast you're going.
-import { BufferAttribute, BufferGeometry, Points, ShaderMaterial, Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, OneFactor, Points, ShaderMaterial, Vector3, ZeroFactor } from 'three';
 import { random, type Vec3 } from './math.ts';
 import { AIR, air, FINISH } from './shell.ts';
 
@@ -22,6 +22,7 @@ export class Specks {
       new ShaderMaterial({
         uniforms: this.uniforms,
         transparent: true,
+        blending: CustomBlending, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor, // the picture's alpha isn't theirs to change
         depthWrite: false,
         vertexShader: /* glsl */ `
           uniform vec3 uMiddle; uniform float uTime, uSize, uAmount;
@@ -32,14 +33,14 @@ export class Specks {
             p = mod(p - uMiddle, ${BOX}.) - ${BOX / 2}. + uMiddle; // the same specks, wherever you are
             vec4 seen = viewMatrix * vec4(p, 1.);
             gl_Position = projectionMatrix * seen;
-            gl_PointSize = clamp(uSize * (.012 + .03 * kind.x * kind.x) / -seen.z, 1.5, 14.);
-            vThere = uAmount * smoothstep(1.5, 5., -seen.z) * smoothstep(${BOX / 2}., ${BOX / 3}., length(p - uMiddle)) * (.25 + .5 * kind.x);
+            gl_PointSize = clamp(uSize * (.014 + .05 * kind.x * kind.x) / -seen.z, 2., 26.);
+            vThere = uAmount * smoothstep(1.5, 5., -seen.z) * smoothstep(${BOX / 2}., ${BOX / 3}., length(p - uMiddle)) * (.2 + .35 * kind.x);
           }`,
         fragmentShader: /* glsl */ `
           ${AIR}
           varying float vThere;
           void main() {
-            gl_FragColor = vec4(vec3(.58, .61, .66), vThere * smoothstep(.5, .15, length(gl_PointCoord - .5)));
+            gl_FragColor = vec4(vec3(.66, .73, .88), vThere * smoothstep(.5, .0, length(gl_PointCoord - .5)));
             ${FINISH}
           }`,
       }),

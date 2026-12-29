@@ -405,6 +405,16 @@ test('its body is a window', async ({ page }) => { /* at 24.4, move the figure 5
 
 ---
 
+### After Lajoon's first look
+
+Changed before Task 7, and binding for everything after it:
+
+- **The stretch** is a wide lens and a screen effect (`src/world/lens.ts`), not a faster figure. `momentAt(p).strain` drives it. `pull` and `bend` are much weaker than the table in Task 5, and there are no wrinkles.
+- **The lens** draws every picture, so a material's alpha now means "how much of the world is here": 1 for the world, less for the figure. New materials write 1. See-through ones must leave the picture's alpha alone (see `air.ts`). They all still end with `FINISH`.
+- **The snow** has mounds and drifts, worked out once per point when the ground is made (`snowAt`). Names in Task 7 stand on `heightAt`, and the mounds near a name may have to move out of its way.
+- **The figure** wears a robe, and walks at one pace.
+- **`Glide`** only cuts when the place asked for jumps more than 1.5 screens in a single frame.
+
 # Stage 2: the five projects
 
 ### Task 7: Names made of snow

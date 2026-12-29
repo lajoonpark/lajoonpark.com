@@ -8,18 +8,18 @@ const JOINTS = {
   chest: { at: [0, 1.28, -0.015], from: 'spine' },
   neck: { at: [0, 1.565, -0.025], from: 'chest' },
   head: { at: [0, 1.675, -0.005], from: 'neck' },
-  leftUpperArm: { at: [0.182, 1.505, -0.022], from: 'chest' },
-  leftForeArm: { at: [0.235, 1.2, -0.032], from: 'leftUpperArm' },
-  leftHand: { at: [0.272, 0.945, 0], from: 'leftForeArm' },
-  rightUpperArm: { at: [-0.182, 1.505, -0.022], from: 'chest' },
-  rightForeArm: { at: [-0.235, 1.2, -0.032], from: 'rightUpperArm' },
-  rightHand: { at: [-0.272, 0.945, 0], from: 'rightForeArm' },
-  leftThigh: { at: [0.092, 0.95, 0], from: 'hips' },
-  leftShin: { at: [0.1, 0.52, 0.004], from: 'leftThigh' },
-  leftFoot: { at: [0.1, 0.085, -0.016], from: 'leftShin' },
-  rightThigh: { at: [-0.092, 0.95, 0], from: 'hips' },
-  rightShin: { at: [-0.1, 0.52, 0.004], from: 'rightThigh' },
-  rightFoot: { at: [-0.1, 0.085, -0.016], from: 'rightShin' },
+  leftUpperArm: { at: [0.13, 1.45, -0.022], from: 'chest' },
+  leftForeArm: { at: [0.166, 1.15, -0.03], from: 'leftUpperArm' },
+  leftHand: { at: [0.115, 0.92, 0.026], from: 'leftForeArm' },
+  rightUpperArm: { at: [-0.13, 1.45, -0.022], from: 'chest' },
+  rightForeArm: { at: [-0.166, 1.15, -0.03], from: 'rightUpperArm' },
+  rightHand: { at: [-0.115, 0.92, 0.026], from: 'rightForeArm' },
+  leftThigh: { at: [0.08, 0.95, 0], from: 'hips' },
+  leftShin: { at: [0.084, 0.52, 0.004], from: 'leftThigh' },
+  leftFoot: { at: [0.085, 0.085, -0.016], from: 'leftShin' },
+  rightThigh: { at: [-0.08, 0.95, 0], from: 'hips' },
+  rightShin: { at: [-0.084, 0.52, 0.004], from: 'rightThigh' },
+  rightFoot: { at: [-0.085, 0.085, -0.016], from: 'rightShin' },
 } as const;
 
 export type Bone = keyof typeof JOINTS;
@@ -41,32 +41,32 @@ export function poseAt(phase: number, walk: number, turn: number): Record<Bone, 
     const s = swing * way, l = lift * way; // way: the other leg is half a round behind
     const step = Math.max(0, shuffle * way);
     return {
-      thigh: [walk * (-0.06 - 0.44 * s) - 0.22 * step, 0, 0.012 * way * (1 - walk)] as Vec3,
-      shin: [walk * (0.1 + 0.85 * Math.max(0, l) ** 1.4 + 0.08 * Math.max(0, s)) + 0.45 * step, 0, 0] as Vec3,
-      foot: [walk * (0.02 - 0.2 * s + 0.12 * Math.max(0, -l)) - 0.1 * step, 0, 0] as Vec3,
+      thigh: [walk * (-0.03 - 0.25 * s) - 0.14 * step, 0, 0.012 * way * (1 - walk)] as Vec3,
+      shin: [walk * (0.06 + 0.42 * Math.max(0, l) ** 1.4 + 0.05 * Math.max(0, s)) + 0.3 * step, 0, 0] as Vec3,
+      foot: [walk * (-0.02 - 0.02 * s - 0.2 * Math.max(0, l)) - 0.08 * step, 0, 0] as Vec3,
     };
   };
   const arm = (way: 1 | -1) => {
     const s = swing * way;
     return {
-      upper: [walk * (0.03 + 0.36 * s), 0, way * (0.02 * walk - 0.075)] as Vec3,
-      fore: [-0.05 - walk * (0.2 - 0.17 * s), 0, 0] as Vec3,
+      upper: [walk * 0.05 * s, 0, 0] as Vec3, // folded away under the cloth,
+      fore: [-walk * (0.03 - 0.03 * s), 0, 0] as Vec3,
     };
   };
   const left = leg(1), right = leg(-1), leftArm = arm(1), rightArm = arm(-1);
 
   const pose: Record<Bone, Vec3> = {
-    hips: [walk * 0.03, walk * 0.09 * swing, walk * 0.03 * lift],
-    spine: [walk * 0.03, walk * -0.06 * swing, walk * -0.03 * lift],
-    chest: [walk * 0.02, walk * -0.11 * swing + turning * 0.16, 0],
-    neck: [walk * -0.02, walk * 0.03 * swing + turning * 0.22, 0],
-    head: [walk * -0.02 + 0.05 * ramp(0.6, 1, turn), walk * 0.05 * swing + turning * 0.34, 0], // looks before it turns
+    hips: [walk * 0.02, walk * 0.05 * swing, walk * 0.022 * lift],
+    spine: [walk * 0.02, walk * -0.03 * swing, walk * -0.014 * lift],
+    chest: [walk * 0.01, walk * -0.05 * swing + turning * 0.12, walk * -0.006 * lift],
+    neck: [walk * 0.02, walk * 0.02 * swing + turning * 0.2, 0],
+    head: [walk * 0.03 + 0.09 * ramp(0.6, 1, turn), walk * 0.01 * swing + turning * 0.32, 0], // looks before it turns
     leftUpperArm: leftArm.upper,
     leftForeArm: leftArm.fore,
-    leftHand: [-0.06, 0, 0],
+    leftHand: [0, 0, 0],
     rightUpperArm: rightArm.upper,
     rightForeArm: rightArm.fore,
-    rightHand: [-0.06, 0, 0],
+    rightHand: [0, 0, 0],
     leftThigh: left.thigh,
     leftShin: left.shin,
     leftFoot: left.foot,

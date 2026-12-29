@@ -4,8 +4,9 @@ import { viewAt } from './camera.ts';
 import { figureAt, walkedTo } from './figure/chase.ts';
 import { Figure } from './figure/figure.ts';
 import { momentAt } from './flight.ts';
-import { half, leadScale, type Screen } from './framing.ts';
+import { FIGURE_HEIGHT, half, leadScale, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
+import { Lens } from './lens.ts';
 import { air, Shell } from './shell.ts';
 import { Space } from './space.ts';
 import { warp } from './warp.ts';
@@ -20,11 +21,13 @@ export class World {
   private readonly figure: Figure;
   private readonly shell = new Shell();
   private readonly specks = new Specks();
+  private readonly lens = new Lens();
   private readonly way = new Vector3();
+  private readonly middle = new Vector3();
   private screen: Screen = { width: 1, height: 1 };
 
   constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.space = new Space(this.renderer, canvas.clientWidth < 700 ? 512 : 1024);
     this.figure = new Figure(this.space);
     this.ground = new Ground(this.renderer, this.figure.shadow.uniforms, this.space);
@@ -49,6 +52,7 @@ export class World {
     this.screen = screen;
     this.renderer.setPixelRatio(dots);
     this.renderer.setSize(screen.width, screen.height, false);
+    this.lens.resize(this.renderer.domElement.width, this.renderer.domElement.height);
     this.camera.aspect = screen.width / screen.height;
   }
 
@@ -78,10 +82,11 @@ export class World {
     spot[0] += this.nudge;
     this.figure.update(moment, spot, time);
     this.figure.drawShadow(this.renderer, spot);
-    this.ground.update(moment, walkedTo(p, this.screen));
+    this.ground.update(moment, walkedTo(p, this.screen), time);
     this.shell.update(camera);
     this.specks.update(view.eye, this.way, moment.idle, time, this.renderer.domElement.height, half(view.fov));
-    this.renderer.render(this.scene, camera);
+    this.middle.set(spot[0], spot[1] + FIGURE_HEIGHT / 2, spot[2]).project(camera);
+    this.lens.render(this.renderer, this.scene, camera, this.middle, moment);
   }
 
   dispose() {

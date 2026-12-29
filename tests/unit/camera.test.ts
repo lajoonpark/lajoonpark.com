@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { home, siteAt, viewAt, SPACING } from '../../src/world/camera.ts';
 import { momentAt, projectStart, READ } from '../../src/world/flight.ts';
+import { figureAt } from '../../src/world/figure/chase.ts';
 import { spotOf } from '../../src/world/framing.ts';
 import { heightAt } from '../../src/world/ground.ts';
 import { LAPTOP, range, SIZES } from './helpers.ts';
@@ -15,7 +16,8 @@ test('sites are evenly spaced and swap sides', () => {
 test('it opens at eye level with a low horizon', () => {
   for (const screen of SIZES) {
     const { eye } = viewAt(0, screen);
-    expect(eye).toEqual([0, 2.4, 154]);
+    expect(eye[0]).toBeCloseTo(0, 1);
+    expect(eye[1]).toBeCloseTo(2.45, 1);
     const { y } = spotOf([0, 0, eye[2] - 5000], viewAt(0, screen), screen);
     expect(y).toBeGreaterThan(0.62);
     expect(y).toBeLessThan(0.7);
@@ -27,10 +29,10 @@ test('level wherever words are read', () => {
   for (const p of range(17.9, 21, 0.1)) expect(Math.abs(viewAt(p, LAPTOP).bank)).toBeLessThan(0.002);
 });
 
-test('it leans into its turns, never past 18°', () => {
+test('it leans into its turns, never past 9°', () => {
   const most = Math.max(...range(0, 21, 0.02).map((p) => Math.abs(viewAt(p, LAPTOP).bank)));
-  expect(most).toBeGreaterThan(0.1);
-  expect(most).toBeLessThan(0.32);
+  expect(most).toBeGreaterThan(0.05);
+  expect(most).toBeLessThan(0.16);
 });
 
 test('never under the snow', () => {
@@ -70,12 +72,41 @@ const tilt = (p: number, screen = LAPTOP) => {
   return Math.atan2(aim[1] - eye[1], Math.hypot(aim[0] - eye[0], aim[2] - eye[2]));
 };
 
-test('it lands and holds', () => {
+test('it lands at its feet', () => {
   for (const screen of SIZES) {
-    const { eye } = viewAt(22.3, screen);
-    for (const p of range(22.3, 24.5, 0.05))
-      expect(Math.hypot(...viewAt(p, screen).eye.map((v, i) => v - eye[i])), `at ${p}`).toBeLessThan(0.01);
+    const { eye } = viewAt(22.7, screen), [, , z] = home(screen);
+    expect(eye[2] - z).toBeGreaterThan(0.9);
+    expect(eye[2] - z).toBeLessThan(2.8);
   }
+});
+
+/** How much the picture changes from one place to the next: how far you fly for how far away it is, and how far you turn. */
+const flow = (p: number, step: number, screen: typeof LAPTOP) => {
+  const a = viewAt(p, screen), b = viewAt(p + step, screen), way = [a, b].map(({ eye, aim }) => {
+    const d = aim.map((v, i) => v - eye[i]), l = Math.hypot(...d);
+    return d.map((v) => v / l);
+  });
+  const { spot } = figureAt(p, screen);
+  const flown = Math.hypot(...a.eye.map((v, i) => v - b.eye[i])) / Math.hypot(...a.eye.map((v, i) => v - spot[i]));
+  return { flown, turned: Math.hypot(...way[0].map((v, i) => v - way[1][i])) };
+};
+
+test('it never stands still while you scroll', () => {
+  for (const screen of SIZES)
+    for (const p of range(0, 25.4, 0.05)) {
+      const { flown, turned } = flow(p, 0.1, screen);
+      expect(flown + turned, `${screen.width}×${screen.height} at ${p}`).toBeGreaterThan(0.01);
+    }
+});
+
+test('it never swings round suddenly', () => {
+  for (const screen of SIZES)
+    for (const p of range(0, 28.8, 0.02)) {
+      const at = `${screen.width}×${screen.height} at ${p}`, a = flow(p, 0.1, screen), b = flow(p + 0.1, 0.1, screen);
+      expect(a.turned, at).toBeLessThan(0.1); // under 6 degrees for a tenth of a screen
+      expect(Math.abs(a.turned - b.turned), at).toBeLessThan(0.035);
+      expect(Math.abs(a.flown - b.flown), at).toBeLessThan(0.06);
+    }
 });
 
 test('it looks down, then up', () => {

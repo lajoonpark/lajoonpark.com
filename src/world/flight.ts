@@ -25,18 +25,19 @@ export const projectStart = (k: number) => 2 + 3 * k;
 const CHANGE = 2.6; // where one project's name makes way for the next, out of sight
 
 // One stretch per project, each stronger than the last. [starts, peaks, gone], in screens from the project's start.
+// Most of it is the view opening wide while you fly in: everything ahead shrinks away together, and the snow beside you races by.
 const STRETCHES = [
-  { when: [2.05, 2.9, 3.6], pull: 0.15, widen: 2, bend: 0 },
-  { when: [2.05, 2.9, 3.6], pull: 0.5, widen: 5, bend: 0 },
-  { when: [2.05, 2.9, 3.6], pull: 1.1, widen: 8, bend: 0 },
-  { when: [2.05, 2.9, 3.6], pull: 1.8, widen: 11, bend: 0.5 },
-  { when: [1.6, 2.4, 2.9], pull: 2.7, widen: 14, bend: 1 }, // takes the last name's letters with it, then goes slack
+  { when: [1.65, 2.55, 3.4], pull: 0.1, widen: 13, bend: 0, strain: 0.4 },
+  { when: [1.65, 2.6, 3.45], pull: 0.2, widen: 21, bend: 0, strain: 0.55 },
+  { when: [1.65, 2.65, 3.5], pull: 0.3, widen: 28, bend: 0, strain: 0.7 },
+  { when: [1.65, 2.7, 3.55], pull: 0.355, widen: 33, bend: 0.5, strain: 0.85 },
+  { when: [1.5, 2.35, 2.95], pull: 0.5, widen: 41, bend: 1, strain: 1 }, // takes the last name's letters with it, then goes slack
 ] as const;
 
 const LINES = [[18, 19], [19, 20], [20, 21], [24.5, 25.5], [25.5, 26], [26, LENGTH + 1]] as const;
 const APPEAR = 0.15;
 
-const IDLE = [[16.9, 1], [17.05, 0], [21, 0], [21.4, 0.35], [24.2, 0.35], [24.5, 0], [25.5, 0], [25.8, 0.35]] as const;
+const IDLE = [[16.9, 1], [17.05, 0], [17.4, 0], [18.2, 0.4]] as const; // the world holds its breath when it stops
 
 export interface Moment {
   p: number;
@@ -50,6 +51,8 @@ export interface Moment {
   bend: number;
   /** Degrees added to the view. */
   widen: number;
+  /** 0 to 1: how hard the picture itself is being pulled. */
+  strain: number;
   /** 1 walking, 0 standing. */
   walk: number;
   /** 0 facing away, 1 facing you. */
@@ -72,13 +75,14 @@ export function momentAt(place: number): Moment {
   const p = clamp(place, 0, LENGTH);
   const project = clamp(Math.floor((p - 2 + (3 - CHANGE)) / 3), 0, 4);
 
-  let pull = 0, widen = 0, bend = 0;
+  let pull = 0, widen = 0, bend = 0, strain = 0;
   STRETCHES.forEach((stretch, k) => {
     const [starts, peaks, gone] = stretch.when, t = p - projectStart(k);
     const strength = ramp(starts, peaks, t) * (1 - ramp(peaks, gone, t));
     pull += stretch.pull * strength;
     widen += stretch.widen * strength;
     bend += stretch.bend * strength;
+    strain += stretch.strain * strength;
   });
 
   return {
@@ -88,6 +92,7 @@ export function momentAt(place: number): Moment {
     pull,
     widen,
     bend,
+    strain,
     walk: 1 - ramp(17, 17.1, p),
     turn: ramp(17.35, 17.95, p),
     idle: keyed(IDLE, p),

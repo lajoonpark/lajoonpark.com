@@ -5,6 +5,7 @@ import { writeFileSync } from 'node:fs';
 import { MeshoptSimplifier } from 'meshoptimizer';
 import { writeBody } from '../src/world/figure/body.ts';
 import { BONES, SKELETON } from '../src/world/figure/pose.ts';
+import { ramp, steady } from '../src/world/math.ts';
 
 const CELL = Number(process.env.CELL ?? 0.007), POINTS = 8800;
 
@@ -26,65 +27,57 @@ const limb = (x, y, z, ax, ay, az, bx, by, bz, ra, rb, flat = 1) => {
   return (Math.hypot(px - dx * h, py - dy * h, pz - dz * h) - (ra + (rb - ra) * h)) * Math.min(1, flat);
 };
 
-/* ---------- the body, left half. x is mirrored. It faces +z, and it's 1.9 m tall ---------- */
-function torso(x, y, z) {
-  let d = egg(x, y, z, 0, 1.345, -0.012, 0.143, 0.225, 0.105); // ribs
-  d = melt(d, egg(x, y, z, 0.07, 1.405, 0.034, 0.085, 0.075, 0.062), 0.07); // chest
-  d = melt(d, egg(x, y, z, 0.085, 1.42, -0.06, 0.09, 0.1, 0.055), 0.07); // shoulder blades
-  d = melt(d, limb(x, y, z, 0, 1.495, -0.03, 0.148, 1.503, -0.026, 0.063, 0.05), 0.07); // shoulders
-  d = melt(d, limb(x, y, z, 0, 1.6, -0.035, 0.13, 1.525, -0.032, 0.042, 0.028), 0.05); // neck into shoulders
-  d = melt(d, egg(x, y, z, 0, 1.13, -0.004, 0.122, 0.17, 0.09), 0.09); // waist
-  d = melt(d, egg(x, y, z, 0, 0.995, -0.006, 0.152, 0.105, 0.102), 0.08); // hips
-  d = melt(d, egg(x, y, z, 0.072, 0.95, -0.052, 0.08, 0.088, 0.066), 0.05);
-  return melt(d, limb(x, y, z, 0, 1.53, -0.034, 0, 1.68, -0.008, 0.06, 0.053), 0.05); // neck
+/* ---------- the figure: someone tall in a long plain robe. It faces +z, and it's 1.9 m tall ---------- */
+// The robe from the neck to the hem: [height, half its width, half its depth, how far back its middle is].
+const ROBE = [
+  [0.0, 0.272, 0.232, -0.056], [0.07, 0.265, 0.224, -0.053], [0.3, 0.234, 0.184, -0.039], [0.6, 0.204, 0.149, -0.024], [0.9, 0.183, 0.124, -0.014],
+  [1.1, 0.174, 0.111, -0.012], [1.28, 0.168, 0.105, -0.015], [1.4, 0.154, 0.097, -0.02], [1.48, 0.12, 0.082, -0.025],
+  [1.55, 0.078, 0.064, -0.028], [1.61, 0.054, 0.053, -0.024], [1.68, 0.046, 0.048, -0.016], [1.76, 0.034, 0.036, -0.012],
+];
+const HEM = 0.026;
+const profile = [1, 2, 3].map((c) => steady(ROBE.map((row) => [row[0], row[c]])));
+// Long folds that start at the waist and open out towards the hem. [where round it, how wide, how deep]
+const FOLDS = [[0.35, 0.2, 0.9], [1.15, 0.24, 1], [1.95, 0.17, 0.7], [2.75, 0.26, 1.05], [3.7, 0.22, 0.9], [4.45, 0.19, 0.75], [5.35, 0.27, 1.05]];
+function robe(x, y, z) {
+  const at = Math.min(1.76, Math.max(0, y)), [w, d, back] = profile.map((f) => f(at));
+  const X = x / w, Z = (z - back) / d, round = Math.atan2(Z, X) + 0.16 * (1 - at), open = 1 - ramp(0.1, 1.12, at);
+  let fold = 0;
+  for (const [where, wide, deep] of FOLDS) {
+    const off = Math.atan2(Math.sin(round - where), Math.cos(round - where));
+    fold += deep * Math.exp(-((off / wide) ** 2));
+  }
+  const side = (Math.hypot(X, Z) - 1 - open * 0.115 * (fold - 0.45)) * Math.min(w, d) * 0.86;
+  return Math.max(-melt(-side, y - HEM - 0.012 * open * fold, 0.03), y - 1.76); // a soft edge at the hem
 }
 function head(x, y, z) {
-  let d = egg(x, y, z, 0, 1.798, -0.012, 0.0755, 0.102, 0.096);
-  d = melt(d, egg(x, y, z, 0, 1.748, 0.024, 0.061, 0.088, 0.062), 0.05); // face
-  d = melt(d, egg(x, y, z, 0, 1.702, 0.028, 0.045, 0.042, 0.05), 0.045); // jaw
-  d = melt(d, egg(x, y, z, 0, 1.678, 0.06, 0.017, 0.014, 0.018), 0.04); // chin
-  d = melt(d, egg(x, y, z, 0.036, 1.748, 0.05, 0.02, 0.018, 0.022), 0.04); // cheeks
-  d = melt(d, limb(x, y, z, 0, 1.794, 0.07, 0.042, 1.788, 0.056, 0.012, 0.009), 0.035); // brow
-  d = carve(d, egg(x, y, z, 0.031, 1.765, 0.104, 0.023, 0.014, 0.017), 0.035); // where eyes would be
-  d = melt(d, limb(x, y, z, 0, 1.785, 0.079, 0, 1.742, 0.094, 0.007, 0.0105), 0.024); // nose
-  return melt(d, egg(x, y, z, 0, 1.709, 0.076, 0.018, 0.012, 0.01), 0.03); // a mouth that never opened
+  let d = egg(x, y, z, 0, 1.796, -0.012, 0.073, 0.102, 0.091);
+  d = melt(d, egg(x, y, z, 0, 1.742, 0.016, 0.056, 0.08, 0.062), 0.06); // face
+  d = melt(d, egg(x, y, z, 0, 1.692, 0.03, 0.032, 0.03, 0.038), 0.06); // chin
+  d = carve(d, egg(x, y, z, 0.03, 1.764, 0.1, 0.026, 0.014, 0.018), 0.06); // where eyes would be
+  return melt(d, limb(x, y, z, 0, 1.785, 0.07, 0, 1.742, 0.083, 0.007, 0.008), 0.034); // the line of a nose
 }
+// Its arms are under the cloth. All you see is that they're there.
 function arm(x, y, z) {
-  x += 0.008;
-  let d = egg(x, y, z, 0.184, 1.48, -0.022, 0.049, 0.078, 0.052); // shoulder
-  d = melt(d, limb(x, y, z, 0.19, 1.47, -0.022, 0.236, 1.18, -0.032, 0.039, 0.034), 0.05);
-  d = melt(d, egg(x, y, z, 0.21, 1.355, -0.014, 0.031, 0.1, 0.038), 0.05); // upper arm
-  d = melt(d, limb(x, y, z, 0.234, 1.22, -0.033, 0.271, 0.95, -0.001, 0.034, 0.0215), 0.04);
-  d = melt(d, egg(x, y, z, 0.243, 1.125, -0.022, 0.031, 0.1, 0.034), 0.05); // forearm
-  let h = egg(x, y, z, 0.279, 0.888, 0.007, 0.0165, 0.05, 0.037); // hand
-  const fingers = [[0.034, 0.775, 0.0088], [0.0145, 0.757, 0.0092], [-0.005, 0.763, 0.0088], [-0.0225, 0.786, 0.0078]];
-  for (const [at, tip, r] of fingers) h = melt(h, limb(x, y, z, 0.282, 0.86, at * 0.9 + 0.004, 0.274, tip, at + 0.014, r, r * 0.82), 0.011);
-  h = melt(h, limb(x, y, z, 0.274, 0.905, 0.03, 0.262, 0.838, 0.062, 0.0125, 0.0085), 0.02); // thumb
-  return melt(d, h, 0.02);
+  const d = limb(x, y, z, 0.13, 1.43, -0.022, 0.166, 1.15, -0.03, 0.056, 0.042);
+  return melt(d, limb(x, y, z, 0.166, 1.15, -0.03, 0.11, 0.9, 0.03, 0.042, 0.02), 0.1);
 }
 function leg(x, y, z) {
-  let d = limb(x, y, z, 0.09, 0.9, 0, 0.1, 0.5, 0.006, 0.079, 0.046); // thigh
-  d = melt(d, egg(x, y, z, 0.098, 0.76, 0.02, 0.06, 0.2, 0.062), 0.06);
-  d = melt(d, egg(x, y, z, 0.1, 0.525, 0.012, 0.04, 0.075, 0.043), 0.05); // knee
-  d = melt(d, limb(x, y, z, 0.1, 0.52, 0.004, 0.1, 0.11, -0.014, 0.047, 0.028), 0.05); // shin
-  d = melt(d, egg(x, y, z, 0.104, 0.375, -0.022, 0.041, 0.14, 0.043), 0.06); // calf
-  let f = limb(x, y, z, 0.1, 0.12, -0.014, 0.1, 0.05, -0.018, 0.029, 0.033); // ankle
-  f = melt(f, egg(x, y, z, 0.1, 0.034, -0.042, 0.03, 0.038, 0.034), 0.03); // heel
-  f = melt(f, limb(x, y, z, 0.1, 0.05, -0.005, 0.107, 0.022, 0.14, 0.036, 0.022), 0.03);
-  f = melt(f, egg(x, y, z, 0.108, 0.018, 0.155, 0.041, 0.02, 0.05), 0.03); // toes
-  return Math.max(melt(d, f, 0.02), -y); // flat underneath
+  let f = limb(x, y, z, 0.085, 0.3, -0.01, 0.085, 0.06, -0.02, 0.036, 0.034);
+  f = melt(f, egg(x, y, z, 0.085, 0.034, -0.04, 0.032, 0.038, 0.038), 0.03); // heel
+  f = melt(f, limb(x, y, z, 0.085, 0.045, 0, 0.09, 0.028, 0.135, 0.04, 0.03), 0.04);
+  return Math.max(f, -y); // flat underneath
 }
 const parts = (x, y, z) => {
-  const soft = Math.hypot(x, 0.016) - 0.004; // so the two halves of the chest and face meet without a crease
-  return [torso(soft, y, z), head(soft, y, z), arm(x, y, z), leg(x, y, z)];
+  const side = Math.abs(x);
+  return [robe(x, y, z), head(Math.hypot(side, 0.016) - 0.004, y, z), arm(side, y, z), leg(side, y, z)];
 };
 function body(x, y, z) {
-  const [t, h, a, l] = parts(Math.abs(x), y, z);
-  return melt(melt(melt(t, h, 0.03), a, 0.045), l, 0.05);
+  const [r, h, a, l] = parts(x, y, z);
+  return Math.min(melt(melt(r, h, 0.045), a, 0.11), l);
 }
 
 /* ---------- cut into triangles, one point per cell the surface passes through ---------- */
-const low = [-0.36, -0.03, -0.16], n = [0.72, 1.97, 0.4].map((size) => Math.ceil(size / CELL));
+const low = [-0.36, -0.03, -0.35], n = [0.72, 1.97, 0.68].map((size) => Math.ceil(size / CELL));
 const at = (i, j, k) => i + n[0] * (j + n[1] * k);
 const field = new Float32Array(n[0] * n[1] * n[2]);
 for (let k = 0; k < n[2]; k++)
@@ -156,10 +149,10 @@ const index = Uint16Array.from(thin, (v) => {
 const count = kept.size;
 
 /* ---------- hang it on the bones ---------- */
-const END = { head: [0, 1.88, 0], leftHand: [0.275, 0.76, 0.02], leftFoot: [0.107, 0.02, 0.16], hips: [0, 0.9, 0] };
+const END = { head: [0, 1.88, 0], leftHand: [0.1, 0.88, 0.04], leftFoot: [0.09, 0.02, 0.14], hips: [0, 0.9, 0] };
 const PARTS = [
   ['hips', 'spine', 'chest', 'neck'], ['neck', 'head'], ['chest', 'leftUpperArm', 'leftForeArm', 'leftHand'],
-  ['hips', 'leftThigh', 'leftShin', 'leftFoot'],
+  ['leftShin', 'leftFoot'],
 ];
 const child = (bone) => BONES.find((b) => SKELETON[b].from === bone && !/Thigh|Arm/.test(b.replace('ForeArm', ''))) ?? bone;
 const far = (p, a, b) => {
@@ -167,9 +160,17 @@ const far = (p, a, b) => {
   const h = l ? Math.min(1, Math.max(0, (q[0] * d[0] + q[1] * d[1] + q[2] * d[2]) / l)) : 0;
   return Math.hypot(...q.map((v, c) => v - d[c] * h));
 };
+const give = (row, bone, much) => (row[BONES.indexOf(bone)] += much);
 let hold = Array.from({ length: count }, (_, i) => {
   const p = position.slice(i * 3, i * 3 + 3), left = p[0] >= 0, q = [Math.abs(p[0]), p[1], p[2]];
-  const near = parts(...q), part = near.indexOf(Math.min(...near)), row = new Float32Array(BONES.length);
+  const near = parts(...p), part = near.indexOf(Math.min(...near)), row = new Float32Array(BONES.length);
+  if (part === 0 && p[1] < 1.02) { // below the waist the robe is only nudged along by the legs inside it
+    const nudged = 0.55 * (1 - ramp(0.35, 1.02, p[1])), over = ramp(-0.2, 0.2, p[0]);
+    give(row, 'hips', 1 - nudged);
+    give(row, 'leftThigh', nudged * over);
+    give(row, 'rightThigh', nudged * (1 - over));
+    return row;
+  }
   for (const bone of PARTS[part]) {
     const end = END[bone] ?? SKELETON[child(bone)].at;
     const d = far(q, [...SKELETON[bone].at], [...end]);
@@ -200,7 +201,9 @@ hold.forEach((row, i) => {
     weights[i * 4 + c] = w;
     left -= w;
   });
-  facing(...position.slice(i * 3, i * 3 + 3)).forEach((v, c) => (normal[i * 4 + c] = Math.round(v * 127)));
+  const p = position.slice(i * 3, i * 3 + 3), near = parts(...p);
+  facing(...p).forEach((v, c) => (normal[i * 4 + c] = Math.round(v * 127)));
+  normal[i * 4 + 3] = near[3] <= Math.min(...near) + 1e-4 ? 0 : 127; // a foot, or cloth
 });
 
 const lowest = position.reduce((m, v, i) => (i % 3 === 1 ? Math.min(m, v) : m), 9);

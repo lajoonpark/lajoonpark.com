@@ -23,7 +23,7 @@ export function paint(
 ): Texture {
   const target = new WebGLRenderTarget(width, height, {
     depthBuffer: false, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter,
-    wrapS: wrapX, wrapT: RepeatWrapping, anisotropy: renderer.capabilities.getMaxAnisotropy(),
+    wrapS: wrapX, wrapT: RepeatWrapping, anisotropy: 4,
   });
   const material = new ShaderMaterial({
     vertexShader: 'varying vec2 at; void main() { at = uv; gl_Position = vec4(position.xy, 0., 1.); }',

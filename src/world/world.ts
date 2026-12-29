@@ -1,0 +1,59 @@
+import { PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import { Specks } from './air.ts';
+import { viewAt } from './camera.ts';
+import { momentAt } from './flight.ts';
+import { half, type Screen } from './framing.ts';
+import { Ground } from './ground.ts';
+import { air, Shell } from './shell.ts';
+
+/** Everything you can see. It draws any place in the flight, and remembers nothing between one picture and the next. */
+export class World {
+  readonly renderer: WebGLRenderer;
+  private readonly scene = new Scene();
+  private readonly camera = new PerspectiveCamera(36, 1, 0.05, 3000);
+  private readonly ground: Ground;
+  private readonly shell = new Shell();
+  private readonly specks = new Specks();
+  private readonly way = new Vector3();
+  private screen: Screen = { width: 1, height: 1 };
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.ground = new Ground(this.renderer);
+    this.scene.add(this.ground.mesh, this.shell.mesh, this.specks.points);
+  }
+
+  /** `dots` is how many dots to draw for each point on the screen. */
+  resize(screen: Screen, dots: number) {
+    this.screen = screen;
+    this.renderer.setPixelRatio(dots);
+    this.renderer.setSize(screen.width, screen.height, false);
+    this.camera.aspect = screen.width / screen.height;
+  }
+
+  draw(p: number, time: number) {
+    const moment = momentAt(p), view = viewAt(p, this.screen), { camera } = this;
+
+    camera.position.set(...view.eye);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(...view.aim);
+    camera.rotateZ(-view.bank);
+    camera.translateX(Math.sin(time * 0.53 + 1) * 0.07 * moment.idle); // it never hangs perfectly still in the air
+    camera.translateY(Math.sin(time * 0.8) * 0.06 * moment.idle);
+    camera.rotateZ(Math.sin(time * 0.47) * 0.005 * moment.idle);
+    camera.fov = view.fov;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    camera.getWorldDirection(this.way);
+    air.uEye.value.copy(camera.position);
+
+    this.ground.update(moment);
+    this.shell.update(camera);
+    this.specks.update(view.eye, this.way, moment.idle, time, this.renderer.domElement.height, half(view.fov));
+    this.renderer.render(this.scene, camera);
+  }
+
+  dispose() {
+    this.renderer.dispose();
+  }
+}

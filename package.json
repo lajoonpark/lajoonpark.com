@@ -9,7 +9,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "stills": "astro build && node tools/stills.mjs"
   },
   "dependencies": {
     "@fontsource/archivo": "^6.0.1",

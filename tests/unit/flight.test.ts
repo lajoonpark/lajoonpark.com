@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { LENGTH, momentAt, projectStart, READ, STEPS } from '../../src/world/flight.ts';
-import { range } from './range.ts';
+import { range } from './helpers.ts';
 
 const FIVE = [0, 1, 2, 3, 4];
 

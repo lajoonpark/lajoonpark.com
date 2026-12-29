@@ -1,0 +1,109 @@
+import { BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, type WebGLRenderer } from 'three';
+import { siteAt } from './camera.ts';
+import type { Moment } from './flight.ts';
+import { ramp } from './math.ts';
+import { paint } from './paint.ts';
+import { AIR, air, FINISH } from './shell.ts';
+
+/** How high the snow is. It repeats with every project, and lies flat where the flight opens and where it ends. */
+export function heightAt(x: number, z: number): number {
+  const a = (z * Math.PI) / 60; // once round every SPACING
+  const wild = ramp(60, 25, z) * ramp(-518, -490, z);
+  const drift = Math.sin(x * 0.11 + 1.3 + 0.9 * Math.sin(a * 2 + 0.4)) * Math.sin(a * 4 + x * 0.05 + 0.6);
+  const hill = (0.5 + 0.5 * Math.sin(x * 0.045 + 1.1 * Math.sin(a + 0.8))) * (0.6 + 0.4 * Math.sin(a * 3 + x * 0.03));
+  const flat = 0.05 * Math.sin(x * 0.07 + 0.5) * Math.sin(a * 5 + 1);
+  return flat + wild * (0.16 * drift + 3.4 * ramp(5, 50, Math.abs(x)) * hill);
+}
+
+// The same, for the graphics chip.
+export const HEIGHT = /* glsl */ `
+  float heightAt(vec2 p) {
+    float a = p.y * ${(Math.PI / 60).toFixed(8)};
+    float wild = (1. - smoothstep(25., 60., p.y)) * smoothstep(-518., -490., p.y);
+    float drift = sin(p.x * .11 + 1.3 + .9 * sin(a * 2. + .4)) * sin(a * 4. + p.x * .05 + .6);
+    float hill = (.5 + .5 * sin(p.x * .045 + 1.1 * sin(a + .8))) * (.6 + .4 * sin(a * 3. + p.x * .03));
+    float level = .05 * sin(p.x * .07 + .5) * sin(a * 5. + 1.);
+    return level + wild * (.16 * drift + 3.4 * smoothstep(5., 50., abs(p.x)) * hill);
+  }`;
+
+// Ripples the wind left, as slopes. Longer across than along, so you feel them go by.
+const RIPPLES = /* glsl */ `
+  float rise(vec2 p) {
+    vec2 bend = vec2(noise(p * vec2(3, 4), vec2(3, 4)), noise(p * vec2(4, 3) + 7.3, vec2(4, 3)));
+    vec2 q = p * vec2(3, 9) + bend * vec2(.8, 1.4);
+    float crest = 1. - sqrt(.02 + pow(noise(q, vec2(3, 9)) * 1.6, 2.));
+    float blown = smoothstep(-.12, .3, noise(p * vec2(2, 3) + 3.1, vec2(2, 3)) + bend.x * .3); // only here and there
+    return crest * .55 * blown + noise(p * vec2(9, 19) + bend, vec2(9, 19)) * .13 * (.35 + blown) + noise(p * vec2(61, 73), vec2(61, 73)) * .016;
+  }
+  vec4 paint(vec2 p) {
+    float e = 1. / 1024.;
+    vec2 slope = vec2(rise(p + vec2(e, 0)) - rise(p - vec2(e, 0)), rise(p + vec2(0, e)) - rise(p - vec2(0, e))) / (2. * e);
+    return vec4(slope / 20. + .5, 0., 1.);
+  }`;
+
+/** Where across the snow a coarse grid turns fine: close together near the middle, further and further apart outside it. */
+function spread(from: number, to: number, fine: number, least: number, most: number): number[] {
+  const at: number[] = [];
+  for (let v = from; v <= to; v += fine) at.push(v);
+  for (let v = from, step = fine; v > least; ) at.unshift((v -= step = Math.min(step * 1.045, 40)));
+  for (let v = at[at.length - 1], step = fine; v < most; ) at.push((v += step = Math.min(step * 1.045, 40)));
+  return at;
+}
+
+export class Ground {
+  readonly mesh: Mesh;
+  private readonly uniforms;
+
+  constructor(renderer: WebGLRenderer) {
+    this.uniforms = {
+      ...air,
+      uSite: { value: 0 },
+      uRipples: { value: paint(renderer, 1024, 1024, RIPPLES) },
+    };
+    const xs = spread(-20, 20, 0.4, -1100, 1100), zs = spread(-24, 24, 0.4, -1500, 190);
+    const at = new Float32Array(xs.length * zs.length * 3), faces: number[] = [];
+    zs.forEach((z, j) => xs.forEach((x, i) => {
+      const n = j * xs.length + i;
+      at.set([x, 0, z], n * 3);
+      if (i && j) faces.push(n - xs.length - 1, n - 1, n - xs.length, n - 1, n, n - xs.length);
+    }));
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(at, 3));
+    geometry.setIndex(faces);
+    this.mesh = new Mesh(
+      geometry,
+      new ShaderMaterial({
+        uniforms: this.uniforms,
+        vertexShader: /* glsl */ `
+          ${HEIGHT}
+          uniform float uSite;
+          varying vec3 vAt;
+          varying vec2 vSlope;
+          void main() {
+            vec2 p = vec2(position.x, position.z + uSite);
+            vAt = vec3(p.x, heightAt(p), p.y);
+            vSlope = vec2(heightAt(p + vec2(.2, 0)) - heightAt(p - vec2(.2, 0)), heightAt(p + vec2(0, .2)) - heightAt(p - vec2(0, .2))) / .4;
+            gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.);
+          }`,
+        fragmentShader: /* glsl */ `
+          ${AIR}
+          uniform sampler2D uRipples;
+          varying vec3 vAt;
+          varying vec2 vSlope;
+          vec2 ripple(vec2 p, float size, float deep) { return (texture(uRipples, p / size).xy - .5) * 20. * deep / size; }
+          void main() {
+            vec2 p = vAt.xz;
+            vec2 slope = vSlope + ripple(p, 11.7, .16) + ripple(p + 3.1, 41.3, .55);
+            float sun = max(dot(normalize(vec3(-slope.x, 1., -slope.y)), SUN), 0.);
+            gl_FragColor = vec4(mist(SKYLIGHT + SUNLIGHT * sun, vAt), 1.);
+            ${FINISH}
+          }`,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+  }
+
+  update(moment: Moment) {
+    this.uniforms.uSite.value = siteAt(moment.project).z; // the ground repeats, so nobody sees it move on
+  }
+}

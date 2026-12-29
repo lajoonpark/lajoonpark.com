@@ -2,6 +2,7 @@
 import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import '../styles/site.css';
+import { LENGTH } from '../world/flight';
 
 interface Props {
   title: string;
@@ -22,8 +23,16 @@ const { title, description } = Astro.props;
     <meta property="og:type" content="website" />
     <meta name="theme-color" content="#f7f6f5" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>
+      // Decided before anything is drawn, so nobody sees the plain page flash by on the way to the world.
+      if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+        document.documentElement.dataset.mode = 'full';
+    </script>
   </head>
-  <body>
+  <body style={`--flight: ${LENGTH + 1}`}>
     <slot />
+    <script>
+      import '../world/start';
+    </script>
   </body>
 </html>

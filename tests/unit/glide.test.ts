@@ -58,7 +58,7 @@ test('the notches of a mouse wheel melt into one movement', () => {
   const { speed } = follow(wheel(9, 40), { rest: 0 }), going = speed.slice(150);
   expect(Math.max(...going) / Math.min(...going)).toBeLessThan(1.12);
   const slow = follow(wheel(24, 20), { rest: 0 }).speed.slice(200);
-  expect(Math.max(...slow) / Math.min(...slow)).toBeLessThan(1.9);
+  expect(Math.max(...slow) / Math.min(...slow)).toBeLessThan(1.2); // slow notches used to pulse
 });
 
 test('it still answers straight away', () => {

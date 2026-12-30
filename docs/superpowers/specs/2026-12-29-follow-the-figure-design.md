@@ -73,7 +73,7 @@ It says nothing until it turns around. Silence through the projects is what make
 
 ### The camera is a bird
 
-- It drops, skims, banks into turns and drifts. Same feel as the snow test.
+- It floats on long, slow waves: up to look over a name, down behind the figure, and gently from side to side. It leans a little into the turns. No nodding, no bobbing, no sudden drops. (It used to drop and bank harder. Lajoon found that wasn't smooth.)
 - It's level at every spot where words need to be read.
 - It lands once, at the figure's feet. Everywhere else it's in the air, even when it hangs still for the words.
 
@@ -102,7 +102,7 @@ Each one is stronger than the last, so it never feels like the same trick five t
 
 Nothing about it may look like speed. No streaks, no blur, no picture rushing outwards, and the bird hangs nearly still while it happens. (An earlier version pulled the picture itself outwards. Lajoon found it felt like a speed effect, so it's gone.)
 
-It must read as the world changing, not as broken scrolling. So the snow right under you never bends, new land joins without a seam, and the bird looks up slowly and early instead of being whipped round.
+It must read as the world changing, not as broken scrolling. So the snow right under you never bends, new land joins without a seam, and the bird barely tilts: the land bends so that the figure stays in the picture, instead of the camera swinging after it.
 
 ### The snow and the air
 

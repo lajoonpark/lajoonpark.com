@@ -10,9 +10,9 @@ import { trailAt } from './trail.ts';
 
 /** How the world is bent. */
 export function foldAt(p: number, screen: Screen): Fold {
-  const { curl, twist, grown, fresh, slack: calm } = momentAt(p), eyeZ = viewAt(p, screen).eye[2];
+  const { curl, twist, tower, grown, fresh, slack: calm } = momentAt(p), eyeZ = viewAt(p, screen).eye[2];
   const whole = Math.min(4, Math.floor(grown)); // pieces that have finished growing look just like the rest
-  return { eyeZ, figure: eyeZ - strolledTo(p, screen), curl, twist, more: addedAt(p, screen) - SPACING * whole, fresh, calm };
+  return { eyeZ, figure: eyeZ - strolledTo(p, screen), curl, twist, tower, more: addedAt(p, screen) - SPACING * whole, fresh, calm };
 }
 
 /** Where its feet are before the world is folded, which way it faces, and how much taller than life it is. */

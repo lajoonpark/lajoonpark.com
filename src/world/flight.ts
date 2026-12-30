@@ -27,12 +27,13 @@ const CHANGE = 2.6; // where one project's name makes way for the next, out of s
 
 // The world bends once per project, each time further than the last. [starts, peaks, gone], in screens from the project's start.
 // curl is how far round the land has come where the figure is, and twist is how far it's rolled over, both in radians.
+// tower is how far round the land behind it goes. A little past upright is plenty: any more and it would come right over and hit you.
 const STRETCHES = [
-  { when: [1.7, 2.35, 3.3], curl: 0.2, twist: 0, widen: 3, strain: 0.35 },
-  { when: [1.7, 2.4, 3.3], curl: 0.5, twist: -0.16, widen: 7, strain: 0.5 },
-  { when: [1.7, 2.45, 3.35], curl: 0.75, twist: 0.5, widen: 12, strain: 0.65 },
-  { when: [1.65, 2.45, 3.4], curl: 1.25, twist: -0.42, widen: 18, strain: 0.8 },
-  { when: [1.5, 2.2, 2.95], curl: 1.7, twist: 0.35, widen: 27, strain: 1 }, // then it goes slack
+  { when: [1.45, 2.4, 3.35], curl: 0.2, tower: 0.45, twist: 0, widen: 3, strain: 0.35 },
+  { when: [1.45, 2.45, 3.35], curl: 0.4, tower: 0.95, twist: -0.16, widen: 5, strain: 0.5 },
+  { when: [1.4, 2.45, 3.4], curl: 0.6, tower: 1.35, twist: 0.45, widen: 7, strain: 0.65 },
+  { when: [1.4, 2.45, 3.4], curl: 0.8, tower: 1.6, twist: -0.42, widen: 10, strain: 0.8 },
+  { when: [1.35, 2.25, 2.97], curl: 1, tower: 1.75, twist: 0.35, widen: 16, strain: 1 }, // then it goes slack
 ] as const;
 // While it's bent, a whole new piece of land wells up between you and the figure.
 const GROWS = [[1.8, 2.85], [1.8, 2.85], [1.8, 2.85], [1.75, 2.85], [1.55, 2.3]] as const;
@@ -54,6 +55,8 @@ export interface Moment {
   /** How far round the land has curled where the figure is, in radians, and how far it's rolled to the side. */
   curl: number;
   twist: number;
+  /** How far round the land behind it goes. */
+  tower: number;
   /** How many pieces of land have been added between you and the figure, and how much the latest one looks new. */
   grown: number;
   fresh: number;
@@ -85,11 +88,12 @@ export function momentAt(place: number): Moment {
   const p = clamp(place, 0, LENGTH);
   const project = clamp(Math.floor((p - 2 + (3 - CHANGE)) / 3), 0, 4);
 
-  let curl = 0, twist = 0, widen = 0, strain = 0, grown = 0, fresh = 0;
+  let curl = 0, tower = 0, twist = 0, widen = 0, strain = 0, grown = 0, fresh = 0;
   STRETCHES.forEach((stretch, k) => {
     const [starts, peaks, gone] = stretch.when, t = p - projectStart(k);
     const strength = ramp(starts, peaks, t) * (1 - ramp(peaks, gone, t));
     curl += stretch.curl * strength;
+    tower += stretch.tower * strength;
     twist += stretch.twist * strength;
     widen += stretch.widen * strength;
     strain += stretch.strain * strength;
@@ -103,6 +107,7 @@ export function momentAt(place: number): Moment {
     project,
     rise: ramp(0.35, 1.15, p - projectStart(project)),
     curl,
+    tower,
     twist,
     grown,
     fresh,

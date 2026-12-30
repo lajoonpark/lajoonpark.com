@@ -18,30 +18,6 @@ export function keyed(keys: readonly (readonly [at: number, value: number])[], x
   return lerp(from, to, ramp(a, b, x));
 }
 
-/** A smooth curve through points in space. It never kinks, even when the keys are unevenly spread. */
-export function path(keys: readonly (readonly [at: number, x: number, y: number, z: number])[]): (at: number) => Vec3 {
-  const last = keys.length - 1;
-  const slope = keys.map((key, i) =>
-    [1, 2, 3].map((c) => {
-      const before = keys[Math.max(0, i - 1)], after = keys[Math.min(last, i + 1)];
-      if (i === 0 || i === last) return (after[c] - before[c]) / (after[0] - before[0]);
-      const in_ = key[0] - before[0], out = after[0] - key[0];
-      return (((key[c] - before[c]) / in_) * out + ((after[c] - key[c]) / out) * in_) / (in_ + out);
-    }),
-  );
-  return (at) => {
-    at = clamp(at, keys[0][0], keys[last][0]);
-    let i = 0;
-    while (i < last - 1 && at > keys[i + 1][0]) i++;
-    const a = keys[i], b = keys[i + 1], h = b[0] - a[0], t = (at - a[0]) / h, t2 = t * t, t3 = t2 * t;
-    return [1, 2, 3].map(
-      (c) =>
-        (2 * t3 - 3 * t2 + 1) * a[c] + (t3 - 2 * t2 + t) * h * slope[i][c - 1] +
-        (3 * t2 - 2 * t3) * b[c] + (t3 - t2) * h * slope[i + 1][c - 1],
-    ) as Vec3;
-  };
-}
-
 /** A smooth curve through its keys that never turns back between them. */
 export function steady(keys: readonly (readonly [at: number, value: number])[]): (at: number) => number {
   const last = keys.length - 1;

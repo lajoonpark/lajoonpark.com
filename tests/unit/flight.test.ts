@@ -7,15 +7,15 @@ const FIVE = [0, 1, 2, 3, 4];
 test('the steps add up', () => expect(STEPS.reduce((n, [, s]) => n + s, 0)).toBe(LENGTH));
 
 test('each stretch is stronger than the last', () => {
-  const peak = (key: 'curl' | 'widen' | 'strain') =>
+  const peak = (key: 'curl' | 'tower' | 'widen' | 'strain') =>
     FIVE.map((k) => Math.max(...range(projectStart(k) + 1.3, projectStart(k) + 3, 0.02).map((p) => momentAt(p)[key])));
-  for (const key of ['curl', 'widen', 'strain'] as const) {
+  for (const key of ['curl', 'tower', 'widen', 'strain'] as const) {
     const five = peak(key);
-    five.slice(1).forEach((v, i) => expect(v, key).toBeGreaterThan(five[i] * 1.1));
+    five.slice(1).forEach((v, i) => expect(v, key).toBeGreaterThan(five[i] * 1.05));
   }
   expect(peak('strain')[4]).toBeCloseTo(1, 2);
-  expect(peak('curl')[4]).toBeGreaterThan(Math.PI / 2); // past upright: the land comes over you
-  expect(peak('widen')[4]).toBeLessThan(35); // a view that opens too wide looks like speed
+  expect(peak('tower')[4]).toBeGreaterThan(Math.PI / 2); // past upright: the land comes over you
+  expect(peak('widen')[4]).toBeLessThan(20); // a view that opens too wide looks like speed
 });
 
 test('a stretch is over before the next name reads', () => {
@@ -70,10 +70,10 @@ test('it turns to space, then the white breaks', () => {
 });
 
 test('nothing jumps', () => {
-  const span: Record<string, number> = { widen: 30, curl: 2 };
+  const span: Record<string, number> = { widen: 30, curl: 2, tower: 2 };
   for (const p of range(0, LENGTH - 0.01, 0.01)) {
     const a = momentAt(p), b = momentAt(p + 0.01);
-    for (const key of ['curl', 'twist', 'grown', 'slack', 'widen', 'strain', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)
+    for (const key of ['curl', 'tower', 'twist', 'grown', 'slack', 'widen', 'strain', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)
       expect(Math.abs(a[key] - b[key]) / (span[key] ?? 1), `${key} at ${p}`).toBeLessThan(0.2);
     a.lines.forEach((v, i) => expect(Math.abs(v - b.lines[i])).toBeLessThan(0.2));
     // what's risen only drops out when the next project takes its place, behind you

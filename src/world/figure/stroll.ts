@@ -6,7 +6,7 @@ import { lerp, type Vec3 } from '../math.ts';
 /** Metres between one project and the next. The flight heads towards -z, and the land repeats every time. */
 export const SPACING = 90;
 /** Where the bird is when the figure stops, and how far ahead the figure is then, on a wide screen. */
-export const STOP_Z = -4 * SPACING - 6;
+export const STOP_Z = -4 * SPACING - 9.5;
 const GAP = 49;
 
 const START = -22, PACE = 1.5; // metres, and metres for every screen you scroll

@@ -1,10 +1,12 @@
 import { expect, test } from 'vitest';
 import { siteAt, viewAt } from '../../src/world/camera.ts';
-import { momentAt, projectStart, READ } from '../../src/world/flight.ts';
+import { momentAt, projectStart, READ, STOP } from '../../src/world/flight.ts';
 import { figureAt } from '../../src/world/figure/chase.ts';
 import { home, SPACING } from '../../src/world/figure/stroll.ts';
 import { fovFor, spotOf } from '../../src/world/framing.ts';
+import { Glide } from '../../src/world/glide.ts';
 import { heightAt } from '../../src/world/ground.ts';
+import { random } from '../../src/world/math.ts';
 import { LAPTOP, range, SIZES } from './helpers.ts';
 
 const FIVE = [0, 1, 2, 3, 4];
@@ -105,7 +107,7 @@ test('it never swings round suddenly', () => {
     const picture = (fovFor(screen) * Math.PI) / 180; // a tall window sees more, so the same turn moves its picture less
     for (const p of range(0, 28.8, 0.02)) {
       const at = `${screen.width}×${screen.height} at ${p}`, a = flow(p, 0.1, screen), b = flow(p + 0.1, 0.1, screen);
-      expect(a.turned / picture, at).toBeLessThan(0.16); // under a sixth of the picture for a tenth of a screen
+      expect(a.turned / picture, at).toBeLessThan(0.14); // under a seventh of the picture for a tenth of a screen
       expect(Math.abs(a.turned - b.turned) / picture, at).toBeLessThan(0.045);
       expect(Math.abs(a.flown - b.flown), at).toBeLessThan(0.06);
     }
@@ -114,7 +116,7 @@ test('it never swings round suddenly', () => {
 
 test('it looks down, then up', () => {
   expect(tilt(22.6)).toBeLessThan(-0.6);
-  expect(tilt(24.5)).toBeGreaterThan(-0.02);
+  expect(tilt(24.5)).toBeGreaterThan(-0.05); // as good as level, with its face in the picture
   for (const p of range(23, 24.4, 0.05)) expect(tilt(p + 0.05)).toBeGreaterThan(tilt(p));
 });
 
@@ -159,4 +161,34 @@ test('it never loses sight of the figure on the way in', () => {
       });
       expect(seen, `at ${p}`).toBe(true);
     }
+});
+
+/** What the camera does, second by second, when someone scrolls to the stop with uneven flicks and pauses. */
+function ride(screen: typeof LAPTOP) {
+  const dice = random(7), glide = new Glide(0), seen: { tilt: number; lean: number; height: number; fov: number; ahead: number }[] = [];
+  for (let want = 0; glide.p < STOP; ) {
+    const flick = [];
+    for (let v = (60 + dice() * 170) / 900; v > 0.003; v *= 0.86) flick.push(v);
+    for (const v of [...flick, ...Array(Math.round(7 + dice() * 30)).fill(0)]) {
+      glide.step((want += v), 1 / 60);
+      const { eye, bank, fov } = viewAt(glide.p, screen);
+      seen.push({ tilt: (tilt(glide.p, screen) * 180) / Math.PI, lean: (bank * 180) / Math.PI, height: eye[1], fov, ahead: -eye[2] });
+    }
+  }
+  return (what: keyof (typeof seen)[number]) => {
+    const speed = seen.slice(1).map((now, i) => Math.abs(now[what] - seen[i][what]) * 60).sort((a, b) => a - b);
+    return { usual: speed[speed.length >> 1], top: speed[Math.floor(speed.length * 0.99)] };
+  };
+}
+
+test('scrolled by hand, it floats: no nodding, no bobbing, no rocking', () => {
+  for (const screen of SIZES) {
+    const speed = ride(screen), at = `${screen.width}×${screen.height}`, picture = fovFor(screen);
+    expect(speed('tilt').usual / picture, `${at} tilt`).toBeLessThan(0.28); // of the picture's height, every second
+    expect(speed('tilt').top / picture, `${at} tilt`).toBeLessThan(0.75); // it was 1.5, and then 2.4
+    expect(speed('lean').top, `${at} lean`).toBeLessThan(10); // degrees a second
+    expect(speed('height').top, `${at} height`).toBeLessThan(12); // metres a second
+    expect(speed('fov').top, `${at} view`).toBeLessThan(45);
+    expect(speed('ahead').top / speed('ahead').usual, `${at} ahead`).toBeLessThan(2.2);
+  }
 });

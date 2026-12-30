@@ -2,7 +2,7 @@
 
 const JUMP = 1.5; // screens in a single frame. No hand scrolls like that: it's a link or a key, so it cuts.
 const PACE = 0.85, HURRY = 0.32; // screens a second it's happy with, and how much more for every screen it's behind
-const EAGER = 7, WEIGHT = 8; // how quickly it notices, and how heavy it is
+const EAGER = 5, WEIGHT = 6; // how quickly it notices, and how heavy it is
 const TICK = 1 / 240;
 
 export class Glide {

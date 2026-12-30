@@ -3,8 +3,8 @@ import { fold, FLAT, landAt, type Fold } from '../../src/world/warp.ts';
 import type { Vec3 } from '../../src/world/math.ts';
 import { range } from './helpers.ts';
 
-const flat: Fold = { eyeZ: 0, figure: 100, curl: 0, twist: 0, more: 0, fresh: 0, calm: 0 };
-const curled = { ...flat, curl: 1.2 }, twisted = { ...flat, twist: 0.5 }, both = { ...flat, curl: 1.2, twist: 0.5 };
+const flat: Fold = { eyeZ: 0, figure: 100, curl: 0, twist: 0, tower: 0, more: 0, fresh: 0, calm: 0 };
+const curled = { ...flat, curl: 1.2, tower: 1.2 }, twisted = { ...flat, twist: 0.5 }, both = { ...flat, curl: 1.2, twist: 0.5, tower: 1.7 };
 const apart = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
 
 test('a flat world is left alone', () => {
@@ -32,6 +32,14 @@ test('the figure ends up standing at the angle asked for', () => {
   expect(feet[1]).toBeGreaterThan(30);
   const [x, y] = fold([0, 1, -100], twisted);
   expect(Math.atan2(-x, y)).toBeCloseTo(0.5, 5);
+});
+
+test('the land behind the figure goes on rising, as far as asked and no further', () => {
+  const steep = { ...flat, curl: 0.6, tower: 1.7 };
+  for (const d of [170, 200, 400]) {
+    const [, y, z] = fold([0, 0, -d], steep), [, higher, back] = fold([0, 0, -d - 1], steep);
+    expect(Math.atan2(higher - y, z - back)).toBeCloseTo(1.7, 3);
+  }
 });
 
 test('the land around you stays, and the land around the figure goes with it', () => {

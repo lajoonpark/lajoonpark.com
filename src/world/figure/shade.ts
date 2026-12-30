@@ -7,7 +7,7 @@ import {
 import type { Vec3 } from '../math.ts';
 import { SUN } from '../shell.ts';
 
-const DOTS = 1024, HALF = 1.15; // metres either side of its middle
+const DOTS = 1024, HALF = 1.75; // metres either side of its middle
 
 export type Shade = { uShade: IUniform<Texture>; uShadeFrom: IUniform<Matrix4>; uFeet: IUniform<Vector3> };
 

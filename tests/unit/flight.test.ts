@@ -18,13 +18,27 @@ test('each stretch is stronger than the last', () => {
   expect(peak('widen')[4]).toBeLessThan(20); // a view that opens too wide looks like speed
 });
 
+test('every stretch writes one more ring of the seal, before the land is pulled far', () => {
+  for (const k of FIVE) {
+    const whole = range(projectStart(k) + 1.2, projectStart(k) + 3, 0.01).map(momentAt).find(({ written }) => written === k + 1)!;
+    expect(whole.seal).toBe(1);
+    expect(whole.grown - k, `stretch ${k}`).toBeLessThan(0.5);
+    expect(momentAt(projectStart(k) + READ).written).toBe(k);
+  }
+});
+
+test('the wind drops when it stops, and is never gone for long', () => {
+  expect(momentAt(17.4).wind).toBeLessThan(0.1);
+  for (const p of [...range(0, 16.5, 0.1), ...range(18.6, 29, 0.1)]) expect(momentAt(p).wind).toBeGreaterThan(0.35);
+});
+
 test('a stretch is over before the next name reads', () => {
   for (const k of FIVE) {
     const m = momentAt(projectStart(k) + READ);
-    expect([m.curl, m.twist, m.widen, m.strain, m.grown]).toEqual([0, 0, 0, 0, k]);
+    expect([m.curl, m.twist, m.widen, m.strain, m.seal, m.grown]).toEqual([0, 0, 0, 0, 0, k]);
   }
   const stopped = momentAt(17);
-  expect([stopped.curl, stopped.twist, stopped.widen, stopped.strain, stopped.slack]).toEqual([0, 0, 0, 0, 1]);
+  expect([stopped.curl, stopped.twist, stopped.widen, stopped.strain, stopped.seal, stopped.slack]).toEqual([0, 0, 0, 0, 0, 1]);
 });
 
 test('a name is fully up when it reads straight', () => {
@@ -73,7 +87,7 @@ test('nothing jumps', () => {
   const span: Record<string, number> = { widen: 30, curl: 2, tower: 2 };
   for (const p of range(0, LENGTH - 0.01, 0.01)) {
     const a = momentAt(p), b = momentAt(p + 0.01);
-    for (const key of ['curl', 'tower', 'twist', 'grown', 'slack', 'widen', 'strain', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)
+    for (const key of ['curl', 'tower', 'twist', 'grown', 'slack', 'widen', 'strain', 'seal', 'written', 'wind', 'walk', 'turn', 'idle', 'shadowStars', 'body', 'crack', 'fall', 'space', 'ending'] as const)
       expect(Math.abs(a[key] - b[key]) / (span[key] ?? 1), `${key} at ${p}`).toBeLessThan(0.2);
     a.lines.forEach((v, i) => expect(Math.abs(v - b.lines[i])).toBeLessThan(0.2));
     // what's risen only drops out when the next project takes its place, behind you

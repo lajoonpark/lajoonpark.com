@@ -7,9 +7,10 @@ import { momentAt } from './flight.ts';
 import { half, type Screen } from './framing.ts';
 import { Ground } from './ground.ts';
 import { Lens } from './lens.ts';
+import { makeSeal, seal } from './seal.ts';
 import { air, Shell } from './shell.ts';
 import { Space } from './space.ts';
-import { setWarp } from './warp.ts';
+import { landAt, setWarp } from './warp.ts';
 
 /** Everything you can see. It draws any place in the flight, and remembers nothing between one picture and the next. */
 export class World {
@@ -29,6 +30,7 @@ export class World {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.space = new Space(this.renderer, canvas.clientWidth < 700 ? 512 : 1024);
     this.figure = new Figure(this.space);
+    makeSeal(this.renderer, canvas.clientWidth < 700 ? 1024 : 2048);
     this.ground = new Ground(this.renderer, this.figure.shadow.uniforms, this.space);
     this.scene.add(this.figure.group, this.ground.mesh, this.shell.mesh, this.specks.points);
   }
@@ -71,11 +73,17 @@ export class World {
     camera.getWorldDirection(this.way);
     air.uEye.value.copy(camera.position);
     air.uStrain.value = moment.strain;
+    air.uDusk.value = moment.strain;
+    seal.uSealLit.value = moment.seal;
+    seal.uWritten.value = moment.written;
+    seal.uReach.value = moment.reach;
+    seal.uTurned.value = p * 0.5 + time * 0.03;
     setWarp(world);
 
     if (moment.shadowStars) this.space.finish();
     this.space.uniforms.uDot.value = (2 * half(view.fov)) / this.renderer.domElement.height;
     const { spot, tall } = figureAt(p, this.screen, world);
+    seal.uSealAt.value = landAt(spot[2], world);
     spot[0] += this.nudge;
     this.figure.update(moment, spot, tall, time);
     this.figure.drawShadow(this.renderer, spot, tall);

@@ -9,6 +9,7 @@ import type { Moment } from './flight.ts';
 import { ramp } from './math.ts';
 import { paint } from './paint.ts';
 import { AIR, air, FINISH, SKY } from './shell.ts';
+import { seal } from './seal.ts';
 import { SPACE, type Space } from './space.ts';
 import { LAND, mixLand, WARP, warp, type Fold } from './warp.ts';
 
@@ -151,6 +152,7 @@ export class Ground {
     this.uniforms = {
       ...air,
       ...warp,
+      ...seal,
       ...shade,
       ...space.uniforms,
       uStars: { value: 0 },
@@ -225,17 +227,23 @@ export class Ground {
             float shadow = shadeAt(vFlat), dark = max(print.z * walked, shadow);
             float open = mix(1., mix(texture(uSnow, snowPlace(p.x, vLand.x)).a, texture(uSnow, snowPlace(p.x, p.y)).a, uFresh), wildAt(p.y));
             vec3 n = normalize(normalize(cross(vBack, vRight)) - slope.x * vRight - slope.y * vBack);
-            float facing = dot(n, SUN), sun = max(facing * .88 + .055, 0.) * open * (1. - dark); // light gets a little way into snow, so it wraps round
+            float facing = dot(n, SUN), sun = max(facing * .88 + .055, 0.) * open * (1. - dark) * (1. - .3 * uDusk); // light gets a little way into snow, so it wraps round
             vec3 c = SKYLIGHT * (.86 + .14 * n.y) * (1. - .16 * dark) + SUNLIGHT * sun;
             c += SUNLIGHT * max(-facing, 0.) * .55 * uStrain; // a sheet of snow between you and the sun lets some of it through
             c += glint(p, far) * open * (1. - dark);
             c -= log(1. + exp((c - 1.) * 14.)) / 14.; // so the brightest slopes keep their shape
+            c = dusk(c, .1);
             // Thin veils of blown snow, sliding along just above the ground.
             vec2 wind = vec2(uTime * .9, uTime * .35);
             float veil = texture(uPowder, (p + wind) / vec2(150., 60.)).z * texture(uPowder, (p + wind * 1.7) / vec2(61., 37.) + .4).z;
-            c = mix(c, HAZE, smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6 * (1. - uStrain)); // nothing blows while the world's bent
+            c = mix(c, dusk(HAZE, .1), smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6 * (1. - uStrain)); // nothing blows while the world's bent
+            if (uSealLit > 0.) {
+              vec2 at = vec2(vFlat.x, uSealAt - vLand.x) / uReach;
+              c = shine(c, sealAt(at) * mix(1., vLand.y, .6) * smoothstep(4., 40., far), at.x * 2. + at.y * 3.); // pulled thin, it has less light to give
+            }
             vec3 way = normalize(vAt - uEye);
-            c = mix(way.y > 0. ? sky(way) : haze(way), c, clear(far));
+            float seen = clear(far);
+            c = mix(sealed(way.y > 0. ? sky(way) : haze(way), way, smoothstep(.22, 0., seen)), c, seen);
             float hole = (1. - pow(1. - uStars, 4.)) * smoothstep(.25, .8, shadow); // its shadow is the same hole as it is
             if (hole > 0.) c = mix(c, space(vAt - uEye), hole);
             gl_FragColor = vec4(c, 1.);

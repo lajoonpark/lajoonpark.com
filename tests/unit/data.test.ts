@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { LETTERS } from '../../src/world/seal.ts';
 import { lines } from '../../src/data/lines.ts';
 import { projects } from '../../src/data/projects.ts';
 
@@ -25,4 +26,8 @@ test('the figure says exactly this', () => {
     'I will take you farther.',
     'Farther than I have ever seen.',
   ]);
+});
+
+test('the seal can write every project', () => {
+  for (const { word } of projects) for (const letter of word) expect(LETTERS, `${letter} in ${word}`).toHaveProperty([letter]);
 });

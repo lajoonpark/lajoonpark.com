@@ -62,13 +62,34 @@ test('the land bends up into the sky with the figure on it', async ({ page }) =>
       }
     const world = foldAt(p, screen), { spot, tall } = figureAt(p, screen, world);
     const { x, y } = spotOf(fold([spot[0], spot[1] + 1.1 * tall, spot[2]], world), viewAt(p, screen), screen);
-    const i = (Math.round(y * info.height) * info.width + Math.round(x * info.width)) * 3;
-    return { colour: colour / count, middle: Math.max(data[i], data[i + 1], data[i + 2]), y };
+    const spots = [-1, 0, 1].flatMap((up) => [-1, 0, 1].map((across) => { // a fold in its cloak can catch a little light
+      const i = ((Math.round(y * info.height) + up) * info.width + Math.round(x * info.width) + across) * 3;
+      return Math.max(data[i], data[i + 1], data[i + 2]);
+    }));
+    return { colour: colour / count, middle: Math.min(...spots), y };
   };
   const calm = await look(14.5), first = await look(4.4), last = await look(16.2);
   for (const { colour } of [calm, first]) expect(last.colour).toBeGreaterThan(colour + 1);
   expect(last.y).toBeLessThan(calm.y - 0.1);
-  for (const { middle } of [calm, first, last]) expect(middle).toBeLessThan(0x18);
+  for (const { middle } of [calm, first, last]) expect(middle).toBeLessThan(0x08);
+});
+
+test('the light goes when the world bends, the seal shines, and then it is white again', async ({ page }) => {
+  await open(page);
+  const look = async (p: number) => {
+    const { data, info } = await sharp(await picture(page, p)).greyscale().raw().toBuffer({ resolveWithObject: true });
+    let sum = 0, lines = 0;
+    for (let i = 0; i < data.length; i++) {
+      sum += data[i];
+      if (i % info.width > 3 && data[i] > data[i - 4] + 18) lines++; // something much lighter than what's just beside it
+    }
+    return { light: sum / data.length, lines: lines / data.length };
+  };
+  const calm = await look(14.5), bent = await look(16.1), after = await look(17);
+  expect(bent.light).toBeLessThan(calm.light - 25);
+  expect(bent.lines).toBeGreaterThan(0.01);
+  for (const { lines } of [calm, after]) expect(bent.lines).toBeGreaterThan(lines * 3); // footprints have edges too
+  expect(after.light).toBeGreaterThan(calm.light - 5);
 });
 
 test('the hint goes away once you start', async ({ page }) => {

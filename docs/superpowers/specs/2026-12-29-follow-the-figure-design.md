@@ -80,7 +80,7 @@ It says nothing until it turns around. Silence through the projects is what make
 ### The figure
 
 - Pure black, and the only black thing in the white world. Nothing else goes darker than mid-grey except the project objects, which are the only colour, and the small page text, which is dark grey.
-- Simple and generic: a tall, smooth human shape in a long plain robe, no hair. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
+- Simple and generic: a tall, smooth human shape in a long plain robe and a cloak that streams in the wind, no hair. (Without the cloak Lajoon found it flat and dead.) The wind drops when it stops. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
 - It strolls, always at the same leisurely pace: a step a second, and about a metre and a half for every screen you scroll. It isn't running from you: only the world changes.
 - It always walks, even when you stop scrolling, until the stop in step 4.
 - It has to be findable at all times from the opening to the turn: never smaller than 12 pixels tall (9 on windows under 700 tall). Far away it's drawn a little taller than life for this, and it's itself again by the stop. It's never hidden behind an object or a name.
@@ -90,7 +90,7 @@ It says nothing until it turns around. Silence through the projects is what make
 
 ### The stretch
 
-The figure never gets away by walking. It strolls about a metre and a half for every screen you scroll, and the world makes the distance: new land wells up between you and it, and the land ahead folds up into the sky like cloth, with the figure still strolling on it.
+The figure never gets away by walking. It strolls about a metre and a half for every screen you scroll, and the world makes the distance: the land between you is pulled out like dough, and the land ahead folds up into the sky like cloth, with the figure still strolling on it.
 
 Each one is stronger than the last, so it never feels like the same trick five times:
 
@@ -188,6 +188,7 @@ In this order:
 - *Ground only:* the snow between you and the figure really pulls longer. Shows clearly, but may look like a glitch by itself.
 - **Builder's call: both together,** camera first and ground more as it gets stronger. This is the least proven part, so it's built first.
 - *What it became, after Lajoon saw it twice:* the land itself folds, and more land grows. The camera only widens a little, because widening more looks like speed.
+- *And after they saw it smooth:* it felt like changing, not stretching. So now the land is pulled out like dough before any new snow settles, and a seal of light appears in the sky and on the snow around the figure. It's a circle at first, so you can see it being pulled out of shape. Every stretch writes one more of its five rings, and the daylight goes while it shines.
 
 ## Decided by Lajoon
 

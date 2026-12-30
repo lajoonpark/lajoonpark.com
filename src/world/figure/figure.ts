@@ -1,5 +1,6 @@
 import {
-  Bone, BufferAttribute, BufferGeometry, Color, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Scene, ShaderMaterial, Skeleton, SkinnedMesh, Vector3, type WebGLRenderer,
+  Bone, BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InterleavedBuffer, InterleavedBufferAttribute, Matrix4, Mesh, Scene, ShaderMaterial, Skeleton,
+  SkinnedMesh, Vector2, Vector3, type WebGLRenderer,
 } from 'three';
 import type { Moment } from '../flight.ts';
 import type { Vec3 } from '../math.ts';
@@ -8,49 +9,68 @@ import { SPACE, type Space } from '../space.ts';
 import { WARP, warp } from '../warp.ts';
 import bodyFile from './body.bin?url';
 import { readBody } from './body.ts';
+import { ACROSS, DOWN, drape, facings, weave } from './cloak.ts';
 import { BONES, poseAt, SKELETON } from './pose.ts';
 import { Shadow } from './shade.ts';
 
 const PACE = 0.5; // rounds of two steps a second: unhurried
+const WIND = [0.93, 0.36] as const; // from the left, and a little towards you
 const SOLES: Vec3[] = [[0, -0.085, -0.06], [0, -0.085, 0.2]]; // under the heel and the toes, from the ankle
 
-const VERTEX = /* glsl */ `
+// From where it hangs to where it is in the world.
+const PLACE = /* glsl */ `
+  varying vec3 vAt, vFacing;
+  ${WARP}
+  void place(vec3 point, vec3 facing) {
+    vec4 at = modelMatrix * vec4(point, 1.);
+    #ifndef FROM_THE_SUN
+    at.xyz = fold(at.xyz);
+    #endif
+    vAt = at.xyz;
+    vFacing = mat3(modelMatrix) * facing;
+    gl_Position = projectionMatrix * viewMatrix * at;
+  }`;
+
+const ROBE = /* glsl */ `
   #include <skinning_pars_vertex>
   attribute float cloth;
   uniform float uTime, uWalk;
-  varying vec3 vAt, vFacing;
-  ${WARP}
+  uniform vec2 uWind; // to its left and to its front
+  ${PLACE}
   void main() {
     #include <skinbase_vertex>
     vec3 transformed = position, objectNormal = normal;
     #include <skinnormal_vertex>
     #include <skinning_vertex>
     // The cloth hangs from the waist, trails a little when it walks, and never quite settles.
-    float free = cloth * pow(1. - smoothstep(.1, 1.15, position.y), 2.), beat = uTime * ${(PACE * Math.PI * 2).toFixed(4)};
+    float free = cloth * pow(1. - smoothstep(.1, 1.15, position.y), 1.6), beat = uTime * ${(PACE * Math.PI * 2).toFixed(4)};
     transformed.z -= free * uWalk * (.07 + .025 * sin(beat * 2. - position.y * 3.));
     transformed.x += free * uWalk * .03 * sin(beat - position.y * 2.);
     transformed += free * vec3(sin(uTime * .9 + position.z * 9. + position.y * 4.), 0., sin(uTime * .7 + position.x * 11. - position.y * 3.)) * .012;
-    vec4 at = modelMatrix * vec4(transformed, 1.);
-    #ifndef FROM_THE_SUN
-    at.xyz = fold(at.xyz);
-    #endif
-    vAt = at.xyz;
-    vFacing = mat3(modelMatrix) * objectNormal;
-    gl_Position = projectionMatrix * viewMatrix * at;
+    // The wind leans on all of it, and pulls out the side it blows to.
+    float lee = max(dot(normal.xz, uWind), 0.), wave = sin(position.y * 5.5 + uTime * 2.6 + position.z * 3.);
+    transformed.xz += uWind * free * (.09 + .03 * sin(uTime * 1.3 - position.y * 2.) + lee * (.15 + .07 * wave));
+    transformed.y += free * lee * length(uWind) * (.05 + .035 * wave);
+    place(transformed, objectNormal);
   }`;
 
-// A hole in the world. Up close there's space in it, and just enough light on its surface to see its shape.
+const CLOAK = /* glsl */ `
+  ${PLACE}
+  void main() { place(position, normal); }`;
+
+// A hole in the world. At first it's black, with a breath of light along its folds. Up close there's space in it, and a little more light.
 const WINDOW = /* glsl */ `
   ${AIR}
   ${SPACE}
   uniform float uBody;
   varying vec3 vAt, vFacing;
   void main() {
-    vec3 way = normalize(vAt - uEye), n = normalize(vFacing);
+    vec3 way = normalize(vAt - uEye), n = normalize(gl_FrontFacing ? vFacing : -vFacing);
     float edge = pow(1. - abs(dot(n, way)), 3.);
     float side = max(dot(n, normalize(vec3(-.7, .45, .5))), 0.);
     vec3 c = space(way) * (.35 + .75 * side) * (1. - .6 * edge) + vec3(.5, .62, 1.) * (edge * .16 + pow(side, 4.) * .022);
-    gl_FragColor = vec4(c * uBody, uBody); // see lens.ts for the alpha
+    vec3 black = vec3(.55, .66, 1.) * (.004 * side * side + .04 * edge * (.3 + side));
+    gl_FragColor = vec4(mix(black, c, uBody), uBody); // see lens.ts for the alpha
     ${FINISH}
   }`;
 
@@ -70,11 +90,14 @@ export class Figure {
   private readonly bones = BONES.map(() => new Bone());
   private readonly skeleton: Skeleton;
   private readonly lit = new Scene(); // what the sun sees of it
+  private readonly cloth = new BufferGeometry();
+  private readonly cloaks: Mesh[];
+  private readonly hung = new Matrix4(); // undoes where the chest is when it stands
 
   private readonly uniforms;
 
   constructor(space: Space) {
-    this.uniforms = { ...air, ...warp, ...space.uniforms, uBody: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uWalk: { value: 1 } };
+    this.uniforms = { ...air, ...warp, ...space.uniforms, uBody: { value: 0 }, uSnow: { value: 0 }, uTime: { value: 0 }, uWalk: { value: 1 }, uWind: { value: new Vector2() } };
     BONES.forEach((name, i) => {
       const { at, from } = SKELETON[name], parent = from && SKELETON[from].at;
       this.bones[i].position.set(at[0] - (parent?.[0] ?? 0), at[1] - (parent?.[1] ?? 0), at[2] - (parent?.[2] ?? 0));
@@ -84,6 +107,23 @@ export class Figure {
     this.group.updateMatrixWorld(true);
     this.skeleton = new Skeleton(this.bones);
     this.lit.background = new Color(0);
+    this.hung.copy(this.bones[BONES.indexOf('chest')].matrixWorld).invert();
+
+    for (const name of ['position', 'normal']) this.cloth.setAttribute(name, new BufferAttribute(new Float32Array(ACROSS * DOWN * 3), 3).setUsage(DynamicDrawUsage));
+    this.cloth.setIndex(new BufferAttribute(weave(), 1));
+    this.cloaks = this.materials(CLOAK, true).map((material) => new Mesh(this.cloth, material));
+    this.group.add(this.cloaks[0]);
+    this.lit.add(this.cloaks[1]);
+    for (const cloak of this.cloaks) {
+      cloak.frustumCulled = false;
+      cloak.matrixAutoUpdate = cloak.matrixWorldAutoUpdate = false;
+    }
+  }
+
+  /** As you see it, and as the sun does. */
+  private materials(vertexShader: string, sheet = false) {
+    const both = { uniforms: this.uniforms, vertexShader, ...(sheet && { side: DoubleSide }) };
+    return [new ShaderMaterial({ ...both, fragmentShader: WINDOW }), new ShaderMaterial({ ...both, fragmentShader: LIT, defines: { FROM_THE_SUN: 1 } })];
   }
 
   async load() {
@@ -97,8 +137,7 @@ export class Figure {
     geometry.setAttribute('skinIndex', new BufferAttribute(body.bones, 4));
     geometry.setAttribute('skinWeight', new BufferAttribute(body.weights, 4, true));
     geometry.setIndex(new BufferAttribute(body.index, 1));
-    const window = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: WINDOW });
-    const white = new ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERTEX, fragmentShader: LIT, defines: { FROM_THE_SUN: 1 } });
+    const [window, white] = this.materials(ROBE);
     for (const [parent, material] of [[this.group, window], [this.lit, white]] as const) {
       const mesh = new SkinnedMesh(geometry, material);
       mesh.frustumCulled = false;
@@ -131,6 +170,15 @@ export class Figure {
     );
     this.group.position.set(spot[0], spot[1] - lowest - 0.03, spot[2]); // a little way into the snow
     this.group.updateMatrixWorld(true);
+
+    // The wind doesn't turn when the figure does.
+    const round = this.group.rotation.y, c = Math.cos(round), s = Math.sin(round);
+    const wind = this.uniforms.uWind.value.set(WIND[0] * c - WIND[1] * s, WIND[0] * s + WIND[1] * c).multiplyScalar(moment.wind);
+    const { position, normal } = this.cloth.attributes;
+    drape(position.array as Float32Array, { blow: [wind.x, wind.y], lift: moment.strain }, time);
+    facings(position.array as Float32Array, normal.array as Float32Array);
+    position.needsUpdate = normal.needsUpdate = true;
+    for (const cloak of this.cloaks) cloak.matrixWorld.multiplyMatrices(this.bones[BONES.indexOf('chest')].matrixWorld, this.hung);
   }
 
   drawShadow(renderer: WebGLRenderer, spot: Vec3, tall: number) {

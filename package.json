@@ -2,14 +2,35 @@
   "name": "lajoon-park",
   "type": "module",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "check": "astro check"
+    "check": "astro check",
+    "test": "vitest run",
+    "e2e": "playwright test",
+    "stills": "astro build && node tools/stills.mjs",
+    "figure": "node tools/figure.mjs"
   },
   "dependencies": {
-    "astro": "^7.4.4"
+    "@fontsource/archivo": "^6.0.1",
+    "astro": "^7.5.4",
+    "d3-delaunay": "^6.0.6",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@axe-core/playwright": "^4.14.1",
+    "@fontsource-variable/archivo": "^6.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/d3-delaunay": "^6.0.4",
+    "@types/node": "^26.6.12",
+    "@types/three": "0.188.0",
+    "fontkit": "^3.1.1",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

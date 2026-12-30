@@ -3,7 +3,7 @@ import { fold, FLAT, landAt, type Fold } from '../../src/world/warp.ts';
 import type { Vec3 } from '../../src/world/math.ts';
 import { range } from './helpers.ts';
 
-const flat: Fold = { eyeZ: 0, figure: 100, curl: 0, twist: 0, tower: 0, more: 0, fresh: 0, calm: 0 };
+const flat: Fold = { eyeZ: 0, figure: 100, curl: 0, twist: 0, tower: 0, from: -9, more: 0, fresh: 0, calm: 0 };
 const curled = { ...flat, curl: 1.2, tower: 1.2 }, twisted = { ...flat, twist: 0.5 }, both = { ...flat, curl: 1.2, twist: 0.5, tower: 1.7 };
 const apart = (a: Vec3, b: Vec3) => Math.hypot(...a.map((v, i) => v - b[i]));
 
@@ -44,6 +44,6 @@ test('the land behind the figure goes on rising, as far as asked and no further'
 
 test('the land around you stays, and the land around the figure goes with it', () => {
   const world = { ...flat, more: 40 };
-  for (const d of [-10, 0, 8]) expect(landAt(-d, world)).toBeCloseTo(-d, 6);
+  for (const d of [-10, 0, 9]) expect(landAt(-d, world)).toBeCloseTo(-d, 6);
   for (const d of [94, 100, 150]) expect(landAt(-d, world)).toBeCloseTo(-d + 40, 6);
 });

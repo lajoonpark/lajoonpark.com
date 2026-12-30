@@ -1,10 +1,10 @@
 import { expect, test } from 'vitest';
-import { viewAt } from '../../src/world/camera.ts';
+import { siteAt, viewAt } from '../../src/world/camera.ts';
 import { LENGTH, momentAt, projectStart } from '../../src/world/flight.ts';
 import { figureAt, foldAt } from '../../src/world/figure/chase.ts';
 import { home, SPACING, strolledTo } from '../../src/world/figure/stroll.ts';
 import { FIGURE_HEIGHT, spotOf } from '../../src/world/framing.ts';
-import { heightIn } from '../../src/world/ground.ts';
+import { heightIn, ROWS } from '../../src/world/ground.ts';
 import type { Vec3 } from '../../src/world/math.ts';
 import { fold, landAt } from '../../src/world/warp.ts';
 import { range, SIZES } from './helpers.ts';
@@ -21,7 +21,7 @@ const size = (p: number, screen = SIZES[0]) => {
 
 test('it only ever strolls', () => {
   for (const screen of SIZES)
-    for (const p of range(0, 16.98, 0.02)) {
+    for (const p of range(0, 16.94, 0.02)) { // then the last snow settles, and its land counts as new
       // How far it goes over the land it's standing on. However much land there is behind it, that's all it does.
       const under = (at: number) => landAt(strolledTo(at, screen), foldAt(at, screen));
       const gone = under(p) - under(p + 0.02), whole = gone - SPACING * Math.round(gone / SPACING); // the land repeats
@@ -29,11 +29,46 @@ test('it only ever strolls', () => {
     }
 });
 
-test('new land comes in whole pieces, so nobody sees where it joined', () => {
+test('first the land is pulled, then new snow settles on it, and never both at once', () => {
   for (const k of [0, 1, 2, 3]) {
-    const { more, fresh } = foldAt(projectStart(k) + 3, SIZES[0]);
-    expect(more % SPACING).toBeCloseTo(0, 6);
-    if (more) expect(fresh).toBe(1);
+    const pulled = range(projectStart(k) + 1.3, projectStart(k) + 3.3, 0.01).map((p) => foldAt(p, SIZES[0]));
+    expect(Math.max(...pulled.map(({ more }) => more))).toBeCloseTo(SPACING, 6); // a whole piece, so nobody sees where it joined
+    for (const { more, fresh } of pulled) if (fresh > 0) expect(more).toBeCloseTo(SPACING, 6);
+    expect(foldAt(projectStart(k) + 3.3, SIZES[0])).toMatchObject({ more: 0, fresh: 0 });
+  }
+});
+
+test('pulled land gets longer everywhere, and never runs backwards', () => {
+  for (const screen of SIZES)
+    for (const p of range(0, 20, 0.05)) {
+      const world = foldAt(p, screen);
+      for (const d of range(-10, 180, 1.5)) {
+        const kept = (landAt(world.eyeZ - d, world) - landAt(world.eyeZ - d - 0.1, world)) / 0.1;
+        expect(kept, `${screen.width}×${screen.height} at ${p}, ${d} m ahead`).toBeGreaterThan(0.1);
+      }
+    }
+});
+
+test('the snow beside the trail never jumps', () => {
+  const step = 0.002;
+  for (const screen of [SIZES[0], SIZES[1]]) {
+    let before = foldAt(2, screen);
+    for (const p of range(2 + step, 18, step)) { // no gaps, or it could jump between two looks
+      const after = foldAt(p, screen);
+      for (const x of [-38, -20, 18, 36]) for (const d of [5, 25, 50, 80, 120]) {
+        const z = Math.round(before.eyeZ) - d;
+        expect(Math.abs(heightIn(x, z, before) - heightIn(x, z, after)), `${d} m ahead at ${p}`).toBeLessThan(0.35);
+      }
+      before = after;
+    }
+  }
+});
+
+test('the grid the snow is drawn on lines up with itself when it moves on', () => {
+  const rows = new Set(ROWS.map((z) => z.toFixed(3)));
+  for (const k of [0, 1, 2, 3]) {
+    const { eye } = viewAt(projectStart(k) + 2.6, SIZES[0]), from = eye[2] - siteAt(k).z; // where one project makes way for the next
+    for (const z of ROWS) if (z < from + 5 && z > from - 190) expect(rows, `row ${z}`).toContain((z + SPACING).toFixed(3));
   }
 });
 

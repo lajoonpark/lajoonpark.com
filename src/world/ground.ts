@@ -132,14 +132,16 @@ const GLINT = /* glsl */ `
     return lit * smoothstep(.3, .05, length(fract(p * 64.) - .3 - .4 * r)) * smoothstep(9., 2.5, far) * 1.2;
   }`;
 
-/** Where across the snow a coarse grid turns fine: close together near the middle, further and further apart outside it. */
-function spread(from: number, to: number, fine: number, least: number, most: number): number[] {
-  const at: number[] = [];
-  for (let v = from; v <= to; v += fine) at.push(v);
-  for (let v = from, step = fine; v > least; ) at.unshift((v -= step = Math.min(step * 1.045, 40)));
-  for (let v = at[at.length - 1], step = fine; v < most; ) at.push((v += step = Math.min(step * 1.045, 40)));
-  return at;
-}
+// The grid it's drawn on is fine around you and coarse far away. Along the trail every step fits into SPACING,
+// so when the grid moves on by that much, its rows land on rows, and nobody sees it move.
+/** [metres apart, up to where] */
+const STEPS = [[15, -405], [3, -300], [1.5, -210], [0.75, 135], [15, 180]] as const;
+export const ROWS = [-1500];
+for (const [step, to] of STEPS) while (ROWS[ROWS.length - 1] < to) ROWS.push(ROWS[ROWS.length - 1] + step);
+
+const COLUMNS = [0];
+for (let x = 0, step = 0.75; x < 1100; ) COLUMNS.push((x += step = x < 60 ? 0.75 : Math.min(step * 1.05, 40)));
+COLUMNS.unshift(...COLUMNS.slice(1).map((x) => -x).reverse());
 
 export class Ground {
   readonly mesh: Mesh;
@@ -159,12 +161,11 @@ export class Ground {
       uPowder: { value: paint(renderer, 1024, 1024, POWDER) },
       uSnow: { value: paint(renderer, 1024, 768, SNOW, MirroredRepeatWrapping, HalfFloatType) },
     };
-    const xs = spread(-60, 60, 0.75, -1100, 1100), zs = spread(-170, 100, 0.7, -1500, 180);
-    const at = new Float32Array(xs.length * zs.length * 3), faces: number[] = [];
-    zs.forEach((z, j) => xs.forEach((x, i) => {
-      const n = j * xs.length + i;
+    const at = new Float32Array(COLUMNS.length * ROWS.length * 3), faces: number[] = [];
+    ROWS.forEach((z, j) => COLUMNS.forEach((x, i) => {
+      const n = j * COLUMNS.length + i;
       at.set([x, 0, z], n * 3);
-      if (i && j) faces.push(n - xs.length - 1, n - 1, n - xs.length, n - 1, n, n - xs.length);
+      if (i && j) faces.push(n - COLUMNS.length - 1, n - 1, n - COLUMNS.length, n - 1, n, n - COLUMNS.length);
     }));
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new BufferAttribute(at, 3));
@@ -180,7 +181,7 @@ export class Ground {
           ${READ_SNOW}
           uniform float uSite;
           varying vec3 vFlat, vAt; // where it is before the world is folded, and after
-          varying vec3 vLand; // see landAt
+          varying vec2 vLand; // see landAt
           varying vec3 vRight, vBack; // which way the land runs there, across and along
           vec3 heap(float x, float land) {
             vec3 h = textureLod(uSnow, snowPlace(x, land), 0.).xyz;
@@ -190,7 +191,7 @@ export class Ground {
           void main() {
             float x = position.x, z = position.z + uSite;
             vLand = landAt(z);
-            vec3 old = heap(x, vLand.x), h = mix(vec3(old.xy, old.z * vLand.y), heap(x, z), vLand.z) * wildAt(z);
+            vec3 old = heap(x, vLand.x), h = mix(vec3(old.xy, old.z * vLand.y), heap(x, z), uFresh) * wildAt(z);
             vFlat = vec3(x, h.x, z);
             vAt = fold(vFlat);
             vRight = (fold(vFlat + .2 * vec3(1., h.y, 0.)) - vAt) / .2;
@@ -207,7 +208,8 @@ export class Ground {
           ${READ_SNOW}
           uniform sampler2D uPowder, uPrints;
           uniform float uWalked, uStars, uTime;
-          varying vec3 vFlat, vAt, vLand;
+          varying vec3 vFlat, vAt;
+          varying vec2 vLand;
           varying vec3 vRight, vBack;
           vec2 powder(vec2 p, float size, float deep) { return (texture(uPowder, p / size).xy - .5) * 20. * deep / size; }
           vec4 printAt(float land) { return texture(uPrints, vec2(vFlat.x - trailAt(land, vFlat.z) + .5, land / 1.5)); }
@@ -215,13 +217,13 @@ export class Ground {
           ${GLINT}
           void main() {
             vec2 p = vFlat.xz;
-            float far = length(vFlat - uEye), fresh = vLand.z;
+            float far = length(vFlat - uEye);
             vec2 slope = powder(p, 31., .16) + powder(p + 3.1, 6.1, .035) + powder(p, 1.7, .012);
-            vec4 print = mix(printAt(vLand.x), printAt(p.y), fresh);
+            vec4 print = mix(printAt(vLand.x), printAt(p.y), uFresh);
             float walked = smoothstep(-.1, .1, p.y - uWalked); // never ahead of the figure
             slope += (print.xy - .5) * 6. * walked;
             float shadow = shadeAt(vFlat), dark = max(print.z * walked, shadow);
-            float open = mix(1., mix(texture(uSnow, snowPlace(p.x, vLand.x)).a, texture(uSnow, snowPlace(p.x, p.y)).a, fresh), wildAt(p.y));
+            float open = mix(1., mix(texture(uSnow, snowPlace(p.x, vLand.x)).a, texture(uSnow, snowPlace(p.x, p.y)).a, uFresh), wildAt(p.y));
             vec3 n = normalize(normalize(cross(vBack, vRight)) - slope.x * vRight - slope.y * vBack);
             float facing = dot(n, SUN), sun = max(facing * .88 + .055, 0.) * open * (1. - dark); // light gets a little way into snow, so it wraps round
             vec3 c = SKYLIGHT * (.86 + .14 * n.y) * (1. - .16 * dark) + SUNLIGHT * sun;

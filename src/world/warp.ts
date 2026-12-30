@@ -1,5 +1,5 @@
 // How the world bends. Two things happen, and neither is about speed:
-// new land wells up between you and the figure, and the land ahead curls and twists like a sheet of paper.
+// the land between you and the figure is pulled out like dough, and the land ahead curls and twists like a sheet of paper.
 import type { IUniform } from 'three';
 import { clamp, lerp, ramp, type Vec3 } from './math.ts';
 
@@ -7,7 +7,8 @@ import { clamp, lerp, ramp, type Vec3 } from './math.ts';
 export const FLAT = 7;
 const PETAL = 34, SIDES = 0.1; // it curls most along the trail, like a petal: how wide that is, and how much is left far to the sides
 const BEHIND = 0.7; // how much further it goes on curling behind the figure, as a share of the way to it
-const NEAR = 9, PATCH = 7; // where the land starts to give, and how much of it around the figure stays in one piece
+const PATCH = 7; // how much of the land in front of the figure stays in one piece
+const EDGE = 0.1; // how much of the pulled land, at both ends, goes over into land that isn't
 
 export interface Fold {
   /** Where you are along z, and how far ahead the figure is. */
@@ -18,23 +19,29 @@ export interface Fold {
   twist: number;
   /** The same for the land that rises behind the figure, once it's done curling. */
   tower: number;
-  /** Metres of land added between you and the figure, and how much of that looks like new land instead of old land pulled longer. */
+  /** Where along z the land starts to give, and how many metres longer it's been pulled from there to the figure. */
+  from: number;
   more: number;
+  /** 0 to 1: how far new snow has settled over the pulled land. */
   fresh: number;
   /** 0 to 1: how flat the land lies where the flight ends. */
   calm: number;
 }
 
-/** How much the land `d` metres ahead belongs to the figure: 0 where you are, 1 where it is. */
-const share = (d: number, figure: number) => ramp(NEAR, Math.max(figure - PATCH, NEAR + 1), d);
+/** How long the pulled land is now. */
+const pulled = ({ from, eyeZ, figure }: Fold) => Math.max(from - (eyeZ - figure) - PATCH, 1);
+const soft = (u: number) => u * u * u * (1 - u / 2); // adds up a ramp from 0 to `u`
+
+/** How much of the pulling has happened by `t` of the way through: even all along, so it never has to run backwards to fit. */
+const share = (t: number) => (EDGE * (soft(clamp(t / EDGE)) + 0.5 - soft(clamp((1 - t) / EDGE))) + clamp(t - EDGE, 0, 1 - 2 * EDGE)) / (1 - EDGE);
 
 /** Which land is at `z`: the land by the figure was carried there, and the land between was pulled longer. */
-export const landAt = (z: number, world: Fold) => z + world.more * share(world.eyeZ - z, world.figure);
+export const landAt = (z: number, world: Fold) => z + world.more * share((world.from - z) / pulled(world));
 
-/** The same for anything the land has a lot of, such as heights: old land, fading into new. */
+/** The same for anything the land has a lot of, such as heights: pulled land, with new snow settling on it. */
 export function mixLand(z: number, world: Fold, what: (z: number) => number): number {
-  const old = what(landAt(z, world)), much = world.fresh * (1 - share(world.eyeZ - z, world.figure));
-  return much ? lerp(old, what(z), much) : old;
+  const old = what(landAt(z, world));
+  return world.fresh ? lerp(old, what(z), world.fresh) : old;
 }
 
 /** Where you get to along a curve, `long` metres of it at `each` radians a metre: out, and up. */
@@ -59,7 +66,7 @@ export function fold([x, y, z]: Vec3, { eyeZ, figure, curl, twist, tower }: Fold
 }
 
 export const warp = {
-  uEyeZ: { value: 0 }, uFigure: { value: 100 }, uCurl: { value: 0 }, uTwist: { value: 0 }, uTower: { value: 0 }, uMore: { value: 0 }, uFresh: { value: 0 },
+  uEyeZ: { value: 0 }, uFigure: { value: 100 }, uCurl: { value: 0 }, uTwist: { value: 0 }, uTower: { value: 0 }, uFrom: { value: 0 }, uMore: { value: 0 }, uFresh: { value: 0 },
   uCalm: { value: 0 },
 } satisfies Record<string, IUniform<number>>;
 
@@ -69,6 +76,7 @@ export function setWarp(world: Fold) {
   warp.uCurl.value = world.curl;
   warp.uTower.value = world.tower;
   warp.uTwist.value = world.twist;
+  warp.uFrom.value = world.from;
   warp.uMore.value = world.more;
   warp.uFresh.value = world.fresh;
   warp.uCalm.value = world.calm;
@@ -76,7 +84,7 @@ export function setWarp(world: Fold) {
 
 /** The same, for the graphics chip. Everything that stands on the snow goes through `fold`. */
 export const WARP = /* glsl */ `
-  uniform float uEyeZ, uFigure, uCurl, uTwist, uTower, uMore, uFresh, uCalm;
+  uniform float uEyeZ, uFigure, uCurl, uTwist, uTower, uFrom, uMore, uFresh, uCalm;
   float rollAt(float along) { return uTwist * smoothstep(0., uFigure - ${FLAT}., along); }
   vec2 arc(float along, float each) {
     float turn = along * each;
@@ -93,10 +101,11 @@ export const WARP = /* glsl */ `
     return vec3(q.x, to.y + q.y * cos(turn), uEyeZ - ${FLAT}. - to.x + q.y * sin(turn));
   }`;
 
-/** Which land is where: the old land's z, how much longer it's been pulled there, and how much of it is new. */
+/** Which land is where: its z before it was pulled, and how much of its length is left there. The same as `landAt` above. */
 export const LAND = /* glsl */ `
-  vec3 landAt(float z) { // needs WARP
-    float end = max(uFigure - ${PATCH}., ${NEAR + 1}.) - ${NEAR}., t = clamp((uEyeZ - z - ${NEAR}.) / end, 0., 1.);
-    float share = t * t * (3. - 2. * t);
-    return vec3(z + uMore * share, 1. - uMore * 6. * t * (1. - t) / end, uFresh * (1. - share));
+  float soft(float u) { return u * u * u * (1. - u * .5); }
+  vec2 landAt(float z) { // needs WARP
+    float whole = max(uFrom - (uEyeZ - uFigure) - ${PATCH}., 1.), t = (uFrom - z) / whole, a = clamp(t / ${EDGE}, 0., 1.), b = clamp((1. - t) / ${EDGE}, 0., 1.);
+    float share = (${EDGE} * (soft(a) + .5 - soft(b)) + clamp(t - ${EDGE}, 0., ${1 - 2 * EDGE})) / ${1 - EDGE};
+    return vec2(z + uMore * share, 1. - uMore / whole / ${1 - EDGE} * smoothstep(0., 1., a) * smoothstep(0., 1., b));
   }`;

@@ -74,7 +74,7 @@ function courseFor(screen: Screen): Course {
     const { curl, twist, tower } = momentAt(p);
     if (!curl) return 0;
     const eyeZ = flown(p), z = strolledTo(p, screen), middle = (FIGURE_HEIGHT / 2) * tallness(p, screen);
-    const [, y, foldedZ] = fold([0, middle, z], { eyeZ, figure: eyeZ - z, curl, twist, tower, more: 0, fresh: 0, calm: 0 });
+    const [, y, foldedZ] = fold([0, middle, z], { eyeZ, figure: eyeZ - z, curl, twist, tower, from: 0, more: 0, fresh: 0, calm: 0 });
     return Math.atan2(y - height(p), eyeZ - foldedZ) - Math.atan2(middle - height(p), eyeZ - z);
   };
   const lifts = Array.from({ length: 201 }, (_, i) => lift(i / 10));

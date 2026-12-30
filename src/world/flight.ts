@@ -35,8 +35,9 @@ const STRETCHES = [
   { when: [1.4, 2.45, 3.4], curl: 0.8, tower: 1.6, twist: -0.42, widen: 10, strain: 0.8 },
   { when: [1.35, 2.25, 2.97], curl: 1, tower: 1.75, twist: 0.35, widen: 16, strain: 1 }, // then it goes slack
 ] as const;
-// While it's bent, a whole new piece of land wells up between you and the figure.
-const GROWS = [[1.8, 2.85], [1.8, 2.85], [1.8, 2.85], [1.75, 2.85], [1.55, 2.3]] as const;
+// While it bends, the land between you and the figure is pulled out until it's a whole piece longer. Only then does new snow settle on it.
+// [starts to give, all the way out, settled]
+const PULLS = [[1.7, 2.65, 3.2], [1.7, 2.65, 3.2], [1.7, 2.65, 3.2], [1.65, 2.65, 3.2], [1.5, 2.3, 2.97]] as const;
 const LAST = 0.6; // the last piece never finishes
 export const GROWN = 4 + LAST;
 const SLACK = [2.3, 2.97] as const; // and the last time, most of it goes again
@@ -57,7 +58,8 @@ export interface Moment {
   twist: number;
   /** How far round the land behind it goes. */
   tower: number;
-  /** How many pieces of land have been added between you and the figure, and how much the latest one looks new. */
+  /** Which stretch pulled the land last, how many pieces longer it all is by now, and how far new snow has settled over the last of them. */
+  pull: number;
   grown: number;
   fresh: number;
   /** 0 to 1: how much the world has let go, at the very end. */
@@ -88,7 +90,7 @@ export function momentAt(place: number): Moment {
   const p = clamp(place, 0, LENGTH);
   const project = clamp(Math.floor((p - 2 + (3 - CHANGE)) / 3), 0, 4);
 
-  let curl = 0, tower = 0, twist = 0, widen = 0, strain = 0, grown = 0, fresh = 0;
+  let curl = 0, tower = 0, twist = 0, widen = 0, strain = 0, pull = 0, grown = 0, fresh = 0;
   STRETCHES.forEach((stretch, k) => {
     const [starts, peaks, gone] = stretch.when, t = p - projectStart(k);
     const strength = ramp(starts, peaks, t) * (1 - ramp(peaks, gone, t));
@@ -97,9 +99,9 @@ export function momentAt(place: number): Moment {
     twist += stretch.twist * strength;
     widen += stretch.widen * strength;
     strain += stretch.strain * strength;
-    const piece = ramp(GROWS[k][0], GROWS[k][1], t);
-    grown += k < 4 ? piece : LAST * piece;
-    if (t > GROWS[k][0]) fresh = ramp(0.15, 0.85, piece);
+    const [gives, out, settled] = PULLS[k];
+    grown += (k < 4 ? 1 : LAST) * ramp(gives, out, t);
+    if (t > gives) [pull, fresh] = [k, ramp(out, settled, t)];
   });
 
   return {
@@ -109,6 +111,7 @@ export function momentAt(place: number): Moment {
     curl,
     tower,
     twist,
+    pull,
     grown,
     fresh,
     slack: ramp(14 + SLACK[0], 14 + SLACK[1], p),

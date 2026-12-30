@@ -45,6 +45,7 @@ const SLACK = [2.3, 2.97] as const; // and the last time, most of it goes again
 // The seal behind it all is there a little earlier: [starts to write, written, starts to go, gone]. On the snow it's wider every time, in metres.
 const SEALS = [[1.25, 2.05, 2.6, 3.2], [1.25, 2.05, 2.6, 3.2], [1.25, 2.05, 2.6, 3.2], [1.25, 2.05, 2.6, 3.2], [1.25, 1.95, 2.3, 2.95]] as const;
 const REACHES = [25, 30, 34, 37, 40] as const;
+const TAUT = [0.55, 0.65, 0.76, 0.88, 1] as const; // how far out of shape it's pulled there
 
 const LINES = [[18, 19], [19, 20], [20, 21], [24.5, 25.5], [25.5, 26], [26, LENGTH + 1]] as const;
 const APPEAR = 0.15;
@@ -78,6 +79,8 @@ export interface Moment {
   written: number;
   /** Metres from the figure to its edge on the snow. */
   reach: number;
+  /** 0 to 1: how far out of shape it's been pulled there. */
+  taut: number;
   /** 1 walking, 0 standing. */
   walk: number;
   /** 0 facing away, 1 facing you. */
@@ -102,7 +105,7 @@ export function momentAt(place: number): Moment {
   const p = clamp(place, 0, LENGTH);
   const project = clamp(Math.floor((p - 2 + (3 - CHANGE)) / 3), 0, 4);
 
-  let curl = 0, tower = 0, twist = 0, widen = 0, strain = 0, pull = 0, grown = 0, fresh = 0, seal = 0, written = 0, reach: number = REACHES[0];
+  let curl = 0, tower = 0, twist = 0, widen = 0, strain = 0, pull = 0, grown = 0, fresh = 0, seal = 0, written = 0, reach: number = REACHES[0], taut = 0;
   STRETCHES.forEach((stretch, k) => {
     const [starts, peaks, gone] = stretch.when, t = p - projectStart(k);
     const strength = ramp(starts, peaks, t) * (1 - ramp(peaks, gone, t));
@@ -116,7 +119,7 @@ export function momentAt(place: number): Moment {
     if (t > gives) [pull, fresh] = [k, ramp(out, settled, t)];
     const [writes, whole, goes, dark] = SEALS[k];
     seal += ramp(writes, writes + 0.4, t) * (1 - ramp(goes, dark, t));
-    if (t > writes) [written, reach] = [k + ramp(writes, whole, t), REACHES[k]];
+    if (t > writes) [written, reach, taut] = [k + ramp(writes, whole, t), REACHES[k], TAUT[k] * ramp(gives, out, t)];
   });
 
   return {
@@ -135,6 +138,7 @@ export function momentAt(place: number): Moment {
     seal,
     written,
     reach,
+    taut,
     walk: 1 - ramp(STOP, STOP + 0.1, p),
     turn: ramp(17.35, 17.95, p),
     idle: keyed(IDLE, p),

@@ -189,6 +189,7 @@ In this order:
 - **Builder's call: both together,** camera first and ground more as it gets stronger. This is the least proven part, so it's built first.
 - *What it became, after Lajoon saw it twice:* the land itself folds, and more land grows. The camera only widens a little, because widening more looks like speed.
 - *And after they saw it smooth:* it felt like changing, not stretching. So now the land is pulled out like dough before any new snow settles, and a seal of light appears in the sky and on the snow around the figure. It's a circle at first, so you can see it being pulled out of shape. Every stretch writes one more of its five rings, and the daylight goes while it shines.
+- *And after they saw the seal:* the blue stays. The runes on the snow stretch and distort with it: they smear towards you and wind up round the figure, while the ones in the sky stay perfect.
 
 ## Decided by Lajoon
 

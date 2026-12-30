@@ -27,6 +27,20 @@ test('every stretch writes one more ring of the seal, before the land is pulled 
   }
 });
 
+test('the seal on the snow is a clean circle until the land gives, then it is pulled out of shape, further every time', () => {
+  const furthest = FIVE.map((k) => {
+    const shining = range(projectStart(k) + 1.2, projectStart(k) + 3.2, 0.01).map(momentAt).filter(({ seal }) => seal > 0);
+    expect(shining[0].taut, `stretch ${k}`).toBe(0);
+    shining.slice(1).forEach((m, i) => {
+      expect(m.taut, `stretch ${k} at ${m.p}`).toBeGreaterThanOrEqual(shining[i].taut); // it never springs back while you can see it
+      if (m.grown === k) expect(m.taut).toBeCloseTo(0, 6);
+    });
+    return Math.max(...shining.map(({ taut }) => taut));
+  });
+  furthest.slice(1).forEach((v, i) => expect(v).toBeGreaterThan(furthest[i] * 1.05));
+  expect(furthest[4]).toBe(1);
+});
+
 test('the wind drops when it stops, and is never gone for long', () => {
   expect(momentAt(17.4).wind).toBeLessThan(0.1);
   for (const p of [...range(0, 16.5, 0.1), ...range(18.6, 29, 0.1)]) expect(momentAt(p).wind).toBeGreaterThan(0.35);

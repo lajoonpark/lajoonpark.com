@@ -239,7 +239,7 @@ export class Ground {
             c = mix(c, dusk(HAZE, .1), smoothstep(.26, .6, veil) * smoothstep(12., 70., far) * .6 * (1. - uStrain)); // nothing blows while the world's bent
             if (uSealLit > 0.) {
               vec2 at = vec2(vFlat.x, uSealAt - vLand.x) / uReach;
-              c = shine(c, sealAt(at) * mix(1., vLand.y, .6) * smoothstep(4., 40., far), at.x * 2. + at.y * 3.); // pulled thin, it has less light to give
+              c = shine(c, sealAt(tugged(at)) * mix(1., vLand.y, .6) * smoothstep(4., 40., far), at.x * 2. + at.y * 3.); // pulled thin, it has less light to give
             }
             vec3 way = normalize(vAt - uEye);
             float seen = clear(far);

@@ -126,6 +126,8 @@ export const seal = {
   uSealLit: { value: 0 }, uWritten: { value: 0 }, uTurned: { value: 0 },
   /** On the snow: which land its middle is on, where the figure stands, and how many metres it is from there to its edge. */
   uSealAt: { value: 0 }, uReach: { value: 1 },
+  /** 0 to 1: how far out of shape it's been pulled there. */
+  uTaut: { value: 0 },
 };
 
 export function makeSeal(renderer: WebGLRenderer, dots: number) {
@@ -140,7 +142,7 @@ export function makeSeal(renderer: WebGLRenderer, dots: number) {
 
 export const SEAL = /* glsl */ `
   uniform sampler2D uSeal;
-  uniform float uSealLit, uWritten, uTurned, uSealAt, uReach;
+  uniform float uSealLit, uWritten, uTurned, uSealAt, uReach, uTaut;
   /** The light of the seal at \`p\`, which is 0 in its middle and 1 at its edge: its lines, and the glow round them. */
   vec2 sealAt(vec2 p) {
     float r = length(p);
@@ -161,6 +163,18 @@ export const SEAL = /* glsl */ `
     float glow = textureGrad(uSeal, at, across * 7., down * 7.).r + .6 * textureGrad(uSeal, at, across * 28., down * 28.).r;
     float pen = exp(-pow((round - front) / .02, 2.)) * step(written, .999); // brightest where it's being written
     return vec2(line * (1. + pen), glow * (1. + 2. * pen)) * there * uSealLit;
+  }
+  /**
+   * On the snow it's pulled out of shape, a lot further than the snow itself: smeared towards you, drawn out behind the figure, and wound up round it.
+   * This says which part of the seal has ended up at \`p\`. It never folds over: further out is always further out.
+   */
+  vec2 tugged(vec2 p) {
+    float uneven = sin(p.x * 9. + 1.) * .55 + sin(p.x * 21. + 4.) * .45; // some of it gives more than the rest
+    float far = max(abs(p.y) - .1, 0.), give = max(uTaut * (p.y < 0. ? 1.15 + .75 * uneven : 2. + .7 * uneven), .001);
+    vec2 q = vec2(p.x * (1. + uTaut * .5 * smoothstep(0., 2.2, far)), sign(p.y) * (min(abs(p.y), .1) + log(1. + give * far) / give));
+    float wind = uTaut * .9 * smoothstep(0., .9, length(q)), c = cos(wind), s = sin(wind);
+    q = mat2(c, s, -s, c) * q;
+    return q + uTaut * .022 * vec2(sin(q.y * 13. + 2.), sin(q.x * 11. + 1.));
   }
   /** What it does to whatever it shines on. Its colours part a little, like light through ice. */
   vec3 shine(vec3 c, vec2 lit, float where) {

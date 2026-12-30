@@ -30,7 +30,7 @@ export class World {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.space = new Space(this.renderer, canvas.clientWidth < 700 ? 512 : 1024);
     this.figure = new Figure(this.space);
-    makeSeal(this.renderer, canvas.clientWidth < 700 ? 1024 : 2048);
+    makeSeal(this.renderer, canvas.clientWidth < 700 ? 2048 : 4096);
     this.ground = new Ground(this.renderer, this.figure.shadow.uniforms, this.space);
     this.scene.add(this.figure.group, this.ground.mesh, this.shell.mesh, this.specks.points);
   }
@@ -77,6 +77,7 @@ export class World {
     seal.uSealLit.value = moment.seal;
     seal.uWritten.value = moment.written;
     seal.uReach.value = moment.reach;
+    seal.uTaut.value = moment.taut;
     seal.uTurned.value = p * 0.5 + time * 0.03;
     setWarp(world);
 

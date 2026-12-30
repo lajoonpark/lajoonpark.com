@@ -58,8 +58,19 @@ function head(x, y, z) {
 }
 // Its arms are under the cloth. All you see is that they're there.
 function arm(x, y, z) {
-  const d = limb(x, y, z, 0.13, 1.43, -0.022, 0.166, 1.15, -0.03, 0.056, 0.042);
-  return melt(d, limb(x, y, z, 0.166, 1.15, -0.03, 0.11, 0.9, 0.03, 0.042, 0.02), 0.1);
+  const d = limb(x, y, z, 0.128, 1.42, -0.022, 0.146, 1.15, -0.026, 0.05, 0.034);
+  return melt(d, limb(x, y, z, 0.146, 1.15, -0.026, 0.1, 0.92, 0.02, 0.034, 0.016), 0.08);
+}
+// A soft wide wrap of cloth round its neck, slumped to the front. The cloak starts somewhere under it.
+function wrap(x, y, z) {
+  const Z = z + 0.022, round = Math.atan2(x, Z), low = ((1 + Math.cos(round - 0.25)) / 2) ** 2; // lower in front, and not quite in the middle
+  const roll = (wide, deep, high, drop, thick, tall) => {
+    const r = (Math.hypot(x / wide, (Z - 0.012 * low) / deep) - 1) * Math.min(wide, deep), h = y - high + drop * low;
+    return (Math.hypot((r + h * 0.5) / thick, h / tall) - 1) * thick * 0.75 + 0.0035 * Math.sin(round * 5 + h * 60) * Math.sin(round * 2 + 1);
+  };
+  const outer = roll(0.108, 0.102, 1.556 + 0.006 * Math.sin(round * 2 + 1), 0.075, 0.028, 0.034);
+  const inner = roll(0.082, 0.082, 1.61 + 0.008 * Math.sin(round * 2 - 0.8), 0.05, 0.022, 0.036);
+  return melt(outer, inner, 0.022);
 }
 function leg(x, y, z) {
   let f = limb(x, y, z, 0.085, 0.3, -0.01, 0.085, 0.06, -0.02, 0.036, 0.034);
@@ -69,11 +80,11 @@ function leg(x, y, z) {
 }
 const parts = (x, y, z) => {
   const side = Math.abs(x);
-  return [robe(x, y, z), head(Math.hypot(side, 0.016) - 0.004, y, z), arm(side, y, z), leg(side, y, z)];
+  return [robe(x, y, z), head(Math.hypot(side, 0.016) - 0.004, y, z), arm(side, y, z), leg(side, y, z), wrap(x, y, z)];
 };
 function body(x, y, z) {
-  const [r, h, a, l] = parts(x, y, z);
-  return Math.min(melt(melt(r, h, 0.045), a, 0.11), l);
+  const [r, h, a, l, w] = parts(x, y, z);
+  return Math.min(melt(melt(melt(r, h, 0.045), a, 0.08), w, 0.008), l);
 }
 
 /* ---------- cut into triangles, one point per cell the surface passes through ---------- */
@@ -152,7 +163,7 @@ const count = kept.size;
 const END = { head: [0, 1.88, 0], leftHand: [0.1, 0.88, 0.04], leftFoot: [0.09, 0.02, 0.14], hips: [0, 0.9, 0] };
 const PARTS = [
   ['hips', 'spine', 'chest', 'neck'], ['neck', 'head'], ['chest', 'leftUpperArm', 'leftForeArm', 'leftHand'],
-  ['leftShin', 'leftFoot'],
+  ['leftShin', 'leftFoot'], ['chest', 'neck'],
 ];
 const child = (bone) => BONES.find((b) => SKELETON[b].from === bone && !/Thigh|Arm/.test(b.replace('ForeArm', ''))) ?? bone;
 const far = (p, a, b) => {

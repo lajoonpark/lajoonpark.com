@@ -69,7 +69,7 @@ const WINDOW = /* glsl */ `
     float edge = pow(1. - abs(dot(n, way)), 3.);
     float side = max(dot(n, normalize(vec3(-.7, .45, .5))), 0.);
     vec3 c = space(way) * (.35 + .75 * side) * (1. - .6 * edge) + vec3(.5, .62, 1.) * (edge * .16 + pow(side, 4.) * .022);
-    vec3 black = vec3(.55, .66, 1.) * (.004 * side * side + .04 * edge * (.3 + side));
+    vec3 black = vec3(.55, .66, 1.) * (.0018 * side * side + .016 * edge * (.3 + side));
     gl_FragColor = vec4(mix(black, c, uBody), uBody); // see lens.ts for the alpha
     ${FINISH}
   }`;
@@ -175,7 +175,7 @@ export class Figure {
     const round = this.group.rotation.y, c = Math.cos(round), s = Math.sin(round);
     const wind = this.uniforms.uWind.value.set(WIND[0] * c - WIND[1] * s, WIND[0] * s + WIND[1] * c).multiplyScalar(moment.wind);
     const { position, normal } = this.cloth.attributes;
-    drape(position.array as Float32Array, { blow: [wind.x, wind.y], lift: moment.strain }, time);
+    drape(position.array as Float32Array, { blow: [wind.x, wind.y], lift: moment.strain, walk: moment.walk }, time);
     facings(position.array as Float32Array, normal.array as Float32Array);
     position.needsUpdate = normal.needsUpdate = true;
     for (const cloak of this.cloaks) cloak.matrixWorld.multiplyMatrices(this.bones[BONES.indexOf('chest')].matrixWorld, this.hung);

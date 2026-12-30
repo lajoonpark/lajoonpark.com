@@ -80,7 +80,7 @@ It says nothing until it turns around. Silence through the projects is what make
 ### The figure
 
 - Pure black, and the only black thing in the white world. Nothing else goes darker than mid-grey except the project objects, which are the only colour, and the small page text, which is dark grey.
-- Simple and generic: a tall, smooth human shape in a long plain robe and a cloak that streams in the wind, no hair. (Without the cloak Lajoon found it flat and dead.) The wind drops when it stops. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
+- Simple and generic: a tall, smooth human shape in a long plain robe and a cloak that streams in the wind, no hair. (Without the cloak Lajoon found it flat and dead.) It lies over the shoulders and arms, closes under a soft wrap at the neck, and has to hold up when you stand right in front of it. The wind drops when it stops. (It had no clothes at first. Lajoon found the bare body robotic, and the robe also makes the walk calm.) Up close there's only a hint of a face, like an unfinished statue. Not realistic.
 - It strolls, always at the same leisurely pace: a step a second, and about a metre and a half for every screen you scroll. It isn't running from you: only the world changes.
 - It always walks, even when you stop scrolling, until the stop in step 4.
 - It has to be findable at all times from the opening to the turn: never smaller than 12 pixels tall (9 on windows under 700 tall). Far away it's drawn a little taller than life for this, and it's itself again by the stop. It's never hidden behind an object or a name.

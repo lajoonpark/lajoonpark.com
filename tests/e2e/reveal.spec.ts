@@ -29,11 +29,12 @@ test('there are stars in its shadow', async ({ page }) => {
 
 test('its body is a window: the stars stay put when it moves', async ({ page }) => {
   await open(page);
-  const chest = (shot: Buffer) => dotsAround(page, shot, 24.4, [0, 1.2, 0.1], 0.12);
+  const chest = (shot: Buffer, across = 0) => dotsAround(page, shot, 24.4, [across, 1.2, 0.1], 0.12), step = 0.05;
   const still = await chest(await picture(page, 24.4));
-  await page.evaluate(() => window.flight!.nudge(0.05));
-  const moved = await chest(await picture(page, 24.4));
-  const off = still.map((v, i) => Math.abs(v - moved[i])).sort((a, b) => a - b);
+  await page.evaluate((step) => window.flight!.nudge(step), step);
+  const shot = await picture(page, 24.4), moved = await chest(shot), along = await chest(shot, step);
+  // Its folds move with it, and they catch the light, so nothing is quite the same. But it's a lot closer to what was there than to what the stars would show if they'd come along.
+  const off = (other: number[]) => other.map((v, i) => Math.abs(v - moved[i])).sort((a, b) => a - b)[Math.floor(other.length * 0.9)];
   expect(Math.max(...still) - Math.min(...still)).toBeGreaterThan(60); // there's something in there to compare
-  expect(off[Math.floor(off.length * 0.99)]).toBeLessThan(14);
+  expect(off(still)).toBeLessThan(off(along) * 0.6);
 });

@@ -1,0 +1,23 @@
+---
+/* A scene's picture in five shapes. Each is only used where it fits without losing the ends of the words. */
+import type { ImageMetadata } from "astro";
+import type { SceneId } from "../building/types";
+
+interface Props {
+  scene: SceneId;
+  alt: string;
+  /** Whether this is the first thing people see. Any other picture waits until you're near it. */
+  first?: boolean;
+}
+const { scene, alt, first } = Astro.props;
+const files = import.meta.glob<ImageMetadata>("../assets/stills/*.webp", { import: "default", eager: true });
+const picture = (shape: string) => files[`../assets/stills/${scene}-${shape}.webp`] !;
+const shapes = [["11/5", picture("wide")], ["17/10", picture("normal")], ["4/3", picture("tall")]] as const, square = picture("square"), portrait = picture("portrait");
+---
+
+<picture>
+  <source media="(max-aspect-ratio: 4/5)" srcset={portrait.src} width={portrait.width} height={portrait.height} />
+  {shapes.map(([from, { src, width, height }]) => <source media={`(min-aspect-ratio: ${from})`} srcset={src} width={width} height={height} />)}
+  <img src={square.src} width={square.width} height={square.height} alt={alt} fetchpriority={first ? "high" : undefined} loading={first ? undefined : "lazy"} />
+</picture>
+{!first && <p class="sr told">{alt}</p>}

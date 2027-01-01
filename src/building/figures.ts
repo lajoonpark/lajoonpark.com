@@ -72,7 +72,7 @@ export function createFigure(passage?: Twist) {
   const place: [string, number][] = [["ends", 2], ["shape", 4]];
   const core = new Mesh(copies(new CylinderGeometry(1, 1, 1, 9, 6), cores, place), new ShaderMaterial({ glslVersion: GLSL3, vertexShader: CORE_VERTEX(JOINTS.length, SIZE), fragmentShader: CORE, uniforms, side: DoubleSide }));
   const text = new Mesh(copies(new PlaneGeometry(1, 1), glyphs, [...place, ["spot", 3]]), new ShaderMaterial({
-    glslVersion: GLSL3, vertexShader: GLYPH_VERTEX(JOINTS.length, SIZE), fragmentShader: GLYPH, side: DoubleSide, alphaToCoverage: true,
+    glslVersion: GLSL3, vertexShader: GLYPH_VERTEX(JOINTS.length, SIZE, JOINTS.indexOf("hips")), fragmentShader: GLYPH, side: DoubleSide, alphaToCoverage: true,
     // What's behind a character stays as solid as it was, or it would leave a hole where a page can show.
     blending: CustomBlending, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: OneFactor, blendDstAlpha: OneFactor,
     uniforms: { ...uniforms, map: { value: map }, letters: { value: FIGURE.chars.length }, tint: { value: light.color }, time: { value: 0 }, gain: { value: GAIN } },

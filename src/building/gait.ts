@@ -10,21 +10,21 @@ export type Joint = "hips" | "chest" | "neck" | "crown" | `${Limb}${"L" | "R"}`;
 /** Hip to ankle, in metres. The hips never rise past what the lower foot can reach. */
 export const LEG = 0.9;
 const REACH = LEG - 0.004;
-/** The ankle's height above the sole, and the hips' height above the ground. */
-const ANKLE = 0.07, HIPS = 0.98;
-const STRIDE = 0.62, HALF_WIDTH = 0.085;
+/** The ankle's height above the sole, and the hips' height above the ground over a standing leg, and at rest. */
+const ANKLE = 0.07, HIPS = 0.974, AT_REST = 0.982;
+/** How far apart the hip joints are, and the lines that the feet land on, from the middle. People put their feet down almost in front of each other. */
+const STRIDE = 0.62, HALF_WIDTH = 0.085, HALF_TRACK = 0.045, TOES_OUT = 0.1;
 /** How far behind the ankle the heel is, and how far ahead the ball of the foot and the toes are. */
 const HEEL = 0.06, BALL = 0.1, TOE = 0.15;
 /** For how much of a step, before and after the middle of it, both feet are down. */
 const BOTH = 0.1;
-/** A foot lands on its heel with the toes up this far, and leaves from its ball with the heel up this far, in radians. */
-const LANDS = 0.32, LEAVES = 0.68;
-/** How far a foot comes off the ground between two steps, and how much more where it goes up or down. */
-const LIFT = 0.045, LIFT_MORE = 0.2;
+/** How far a foot comes off the ground between two steps, and how much more where it goes up or down. And how much of its way it makes early on. */
+const LIFT = 0.05, LIFT_MORE = 0.2, EARLY = 0.25;
 /** A step as long as this has all of the swing and the roll in it. A shorter one has less. */
-const FULL = 0.6;
-/** How far the hips turn with the legs, and the shoulders against them, in metres at each side. */
-const HIPS_TURN = 0.035, SHOULDERS_TURN = 0.04;
+const FULL = 0.62;
+/** What the body does in every step, in metres. It's a little ahead of its feet. Its weight goes over to the standing leg, and the hip on the other side drops.
+    The hips turn with the legs, and the shoulders against them. */
+const AHEAD = 0.09, SWAYS = 0.03, DROPS = 0.014, HIPS_TURN = 0.045, SHOULDERS_TURN = 0.045, SHOULDERS_TILT = 0.012;
 const UPPER_ARM = 0.275, FOREARM = 0.25;
 
 /** One footprint. `middle` is the ground under the body, and `side` is 1 for the right foot. */
@@ -80,7 +80,7 @@ export function plant(all: Pick<Step, "middle" | "heading">[]): Print[] {
   return all.map(({ middle, heading: to }, i): Print => {
     const side = i % 2 ? 1 : -1;
     heading += mod(to - heading + Math.PI, Math.PI * 2) - Math.PI;
-    return { middle, heading, side, foot: middle.clone().addScaledVector(rightOf(forward(heading)), side * HALF_WIDTH) };
+    return { middle, heading, side, foot: middle.clone().addScaledVector(rightOf(forward(heading)), side * HALF_TRACK) };
   });
 }
 
@@ -118,98 +118,117 @@ function kneeOf(hip: Vector3, ankle: Vector3, front: Vector3): Vector3 {
   return hip.clone().addScaledVector(down, length / 2).addScaledVector(bend, Math.sqrt(Math.max(0, (LEG * LEG - length * length) / 4)));
 }
 
-/** How far a foot has rolled, in radians, `t` steps after it was right under the body: toes up when it lands, flat, then the heel comes up. */
-function rollAt(t: number, lands: number, leaves: number): number {
-  const landed = -0.5 - BOTH, left = 0.5 + BOTH;
-  if (t < left && t > landed) return lands * (1 - smooth((t - landed) / 0.22)) - leaves * smooth((t - 0.16) / (left - 0.16)) ** 1.4;
-  // In the air, from how it left to how it lands.
-  const air = (t - left) / (1 - 2 * BOTH);
-  return -leaves + leaves * smooth(air / 0.55) + lands * smooth((air - 0.5) / 0.45);
+/** How a foot tips while people walk, in degrees with the toes up, and when: in steps since it was right under the body. It lands on its heel, lies flat, and leaves from its toes. */
+const TIPS: [number, number][] = [[-0.6, 20], [-0.5, 9], [-0.4, 1], [-0.1, 0], [0.1, 0], [0.25, -5], [0.4, -20], [0.5, -37], [0.6, -55], [0.7, -60], [0.85, -38], [1.05, -6], [1.2, 12], [1.32, 20], [1.4, 20], [1.5, 9]];
+function tipAt(t: number): number {
+  const i = Math.min(TIPS.length - 3, Math.max(1, TIPS.findLastIndex(([at]) => at <= t))), [a, b, c, d] = [TIPS[i - 1]!, TIPS[i]!, TIPS[i + 1]!, TIPS[i + 2]!];
+  if (t <= TIPS[1]![0]) return TIPS[0]![1] + ((t - TIPS[0]![0]) / 0.1) * (TIPS[1]![1] - TIPS[0]![1]);
+  const long = c[0] - b[0], u = (t - b[0]) / long, from = ((c[1] - a[1]) / (c[0] - a[0])) * long, to = ((d[1] - b[1]) / (d[0] - b[0])) * long;
+  return (u ** 3 - 2 * u * u + u) * from + (1 - u * u * (3 - 2 * u)) * b[1] + u * u * (3 - 2 * u) * c[1] + (u ** 3 - u * u) * to;
 }
-/** From 0 to 1, for a foot in the air. It's already on its way when it leaves, and nearly still when it lands. */
-const through = (s: number) => 0.55 * (s ** 3 - 2 * s * s + s) + s * s * (3 - 2 * s) + 0.25 * (s ** 3 - s * s);
 
-/** `swing` is how much the arms swing, and `crouch` how far the hips are lower than usual, in metres. The knees bend to match.
-    `slip` is how many steps the ground has gone by without a step being taken, and `rest` is 1 for someone who stands still, with their feet side by side. */
-export interface Manner { swing?: number; crouch?: number; slip?: number; rest?: number }
+/** `swing` is how much the arms swing, and `crouch` how far the hips are lower than usual, in metres. The knees bend to match. `rest` is 1 for someone who stands still, with their feet side by side.
+    Someone whose legs don't keep time with their way has a `cycle`, how many steps the legs have taken, and `on`, which footprint each of those steps lands on. It can be between two. */
+export interface Manner { swing?: number; crouch?: number; rest?: number; cycle?: number; on?: (step: number) => number }
 
-export function bodyAt(walk: Walk, clock: number, { swing = 1, crouch = 0, slip = 0, rest = 0 }: Manner = {}): Body {
-  const { toHall, prints, start, pace, lap, sheer } = walk, last = prints.length - 1, at = lap ? 1 + lapAt(walk, clock).gone : Math.min(last - 0.5, Math.max(0.5, start + clock * pace)), cycle = at - slip, i = Math.round(cycle), part = cycle - i;
-  /** The footprint for one step. Once some have been skipped, it can be between two of the real ones, and then it stays clear of the edges there. */
-  const print = (k: number): Print => {
-    const real = (n: number) => prints[Math.min(last, Math.max(0, n))]!, on = k + slip, low = Math.floor(on + 1e-6), between = on - low;
-    const a = real(low), b = real(low + 1), side = (mod(k, 2) ? 1 : -1) as 1 | -1;
-    if (between < 1e-5 && a.side === side) return a;
+/** How far along its footprints someone is at a time. */
+const along = (walk: Walk, clock: number) => (walk.lap ? 1 + lapAt(walk, clock).gone : Math.min(walk.prints.length - 1.5, Math.max(0.5, walk.start + clock * walk.pace)));
+
+export function bodyAt(walk: Walk, clock: number, { swing = 1, crouch = 0, rest = 0, cycle: legsAt, on = (step) => step }: Manner = {}): Body {
+  const { toHall, prints, sheer } = walk, last = prints.length - 1, at = along(walk, clock), cycle = legsAt ?? at, i = Math.round(cycle), part = cycle - i;
+  const real = (n: number) => prints[Math.min(last, Math.max(0, n))]!;
+  /** Where a step lands. Between two footprints, it stays clear of any edge there. */
+  const print = (step: number): Print => {
+    const spot = on(step), low = Math.floor(spot + 1e-6), between = Math.max(0, spot - low), a = real(low), b = real(low + 1), side = mod(step, 2) ? 1 : -1;
     const middle = a.middle.clone().lerp(b.middle, between), heading = a.heading + (b.heading - a.heading) * between;
     middle.y += Math.abs(b.middle.y - a.middle.y) * 0.25 * Math.min(1, 5 * Math.min(between, 1 - between));
-    return { middle, heading, side, foot: middle.clone().addScaledVector(rightOf(forward(heading)), side * HALF_WIDTH) };
+    return { middle, heading, side, foot: middle.clone().addScaledVector(rightOf(forward(heading)), side * HALF_TRACK) };
   };
-  const before = print(i - 1), under = print(i), after = print(i + 1), next = print(i + 2), earlier = print(i - 2);
+  const before = print(i - 1), under = print(i), after = print(i + 1);
 
-  // The body glides through its last, present and next footprints.
-  const ground = new Vector3();
+  // The body glides along its way, whatever its feet do.
+  const ground = new Vector3(), near = Math.round(at), off = at - near;
   let heading = 0;
-  for (const [{ middle, heading: h }, w] of [[before, 0.5 * (0.5 - part) ** 2], [under, 0.75 - part ** 2], [after, 0.5 * (0.5 + part) ** 2]] as const) {
+  for (const [{ middle, heading: h }, w] of [[real(near - 1), 0.5 * (0.5 - off) ** 2], [real(near), 0.75 - off ** 2], [real(near + 1), 0.5 * (0.5 + off) ** 2]] as const) {
     ground.addScaledVector(middle, w);
     heading += h * w;
   }
   // On sheer ground it stands up straight on every print, and goes up or down in between.
-  if (sheer) ground.y = under.middle.y + ((part < 0 ? before : after).middle.y - under.middle.y) * smooth(Math.abs(part));
+  if (sheer) ground.y = real(near).middle.y + (real(near + Math.sign(off)).middle.y - real(near).middle.y) * smooth(Math.abs(off));
   const front = forward(heading), right = rightOf(front);
   const long = (a: Print, b: Print) => Math.min(1, Math.hypot(b.middle.x - a.middle.x, b.middle.z - a.middle.z) / FULL) * (1 - rest);
+  ground.addScaledVector(front, AHEAD * long(before, after));
+  const came = long(before, under), goes = long(under, after), stride = came + (goes - came) * smooth(part + 0.5);
 
-  /** Where a foot is that stands on a print, `t` steps after that was right under the body. It rolls from its heel to its ball. */
-  const standing = (on: Print, t: number, from: Print, to: Print) => {
-    // Up or down a step, it lands flatter.
-    const way = forward(on.heading), level = Math.max(0, 1 - Math.abs(on.middle.y - from.middle.y) / 0.25), roll = rollAt(t, LANDS * level * long(from, on), LEAVES * long(on, to));
+  /** Where a foot is that stands on a print, `t` steps after that was right under the body. It rolls from its heel to its toes. */
+  const standing = (where: Print, t: number, lands: number, leaves: number) => {
+    const way = forward(where.heading - where.side * TOES_OUT), tip = tipAt(t), roll = (tip * (tip > 0 ? lands : leaves) * Math.PI) / 180;
     const pivot = roll > 0 ? -HEEL : BALL, [c, s] = [Math.cos(roll), Math.sin(roll)];
     // The ankle goes round whichever end of the foot is down.
-    return { ankle: on.foot.clone().addScaledVector(way, pivot - pivot * c - ANKLE * s).addScaledVector(UP, ANKLE * c - pivot * s), sole: on.foot, planted: true, way, roll };
+    return { ankle: where.foot.clone().addScaledVector(way, pivot - pivot * c - ANKLE * s).addScaledVector(UP, ANKLE * c - pivot * s), sole: where.foot, planted: true, way, roll };
   };
+  // Up or down a step, it lands flatter.
+  const level = (a: Print, b: Print) => Math.max(0, 1 - Math.abs(b.middle.y - a.middle.y) / 0.25);
 
   // One foot stands. For most of a step the other swings past it, and around the middle of two steps both are down.
-  const s = (part + 0.5 - BOTH) / (1 - 2 * BOTH), stand = standing(under, part, before, after);
+  const air = 1 - 2 * BOTH, s = (part + 0.5 - BOTH) / air, stand = standing(under, part, came * level(before, under), goes);
   let other: typeof stand;
-  if (s <= 0) other = standing(before, part + 1, earlier, under);
-  else if (s >= 1) other = standing(after, part - 1, under, next);
+  if (s <= 0) other = standing(before, part + 1, came, came);
+  else if (s >= 1) other = standing(after, part - 1, goes * level(under, after), goes);
   else {
-    const a = standing(before, 0.5 + BOTH - 1e-9, earlier, under), b = standing(after, -0.5 - BOTH + 1e-9, under, next), moved = through(s), ankle = a.ankle.clone().lerp(b.ankle, moved);
-    const [y0, y1, y2] = [before.foot.y, under.foot.y, after.foot.y], rises = Math.abs(y2 - y0);
+    // It goes on as fast as it left, and arrives as fast as it will move on the ground, so nothing jerks.
+    const lands = goes * level(under, after), up = 0.5 + BOTH, tiny = 0.02, a = standing(before, up, came, came).ankle, b = standing(after, -up, lands, goes).ankle;
+    const leaving = a.clone().sub(standing(before, up - tiny, came, came).ankle).multiplyScalar(air / tiny), landing = standing(after, tiny - up, lands, goes).ankle.sub(b).multiplyScalar(air / tiny);
+    // A leg swings forward quickly and then reaches.
+    const u = s + EARLY * s * (1 - s), moved = u * u * (3 - 2 * u), ankle = a.clone().multiplyScalar(1 - moved).addScaledVector(b, moved).addScaledVector(leaving, (u ** 3 - 2 * u * u + u) / (1 + EARLY)).addScaledVector(landing, (u ** 3 - u * u) / (1 - EARLY));
+    const [y0, y1, y2] = [before.foot.y, under.foot.y, after.foot.y];
     // Over sheer ground it goes up before it's over an edge, and only goes down once it's past one.
     if (sheer) {
-      const flat = a.ankle.y - y0 + (b.ankle.y - y2 - a.ankle.y + y0) * moved, up = (from: number, to: number) => smooth((moved - from) / (to - from));
-      ankle.y = flat + y0 + (y1 - y0) * (y1 > y0 ? up(0, 0.3) : up(0.17, 0.55)) + (y2 - y1) * (y2 > y1 ? up(0.35, 0.8) : up(0.68, 1));
+      const far = Math.hypot(b.x - a.x, b.z - a.z) || 1, gone = Math.hypot(ankle.x - a.x, ankle.z - a.z) / far, rise = (from: number, to: number) => smooth((gone - from) / (to - from));
+      ankle.y += -y0 - (y2 - y0) * moved + y0 + (y1 - y0) * (y1 > y0 ? rise(0, 0.3) : rise(0.17, 0.55)) + (y2 - y1) * (y2 > y1 ? rise(0.35, 0.8) : rise(0.68, 1));
     }
-    ankle.y += Math.sin(Math.PI * s) * (LIFT * Math.max(long(before, under), long(under, after)) + (sheer ? 0 : rises * LIFT_MORE)) * (1 - rest);
-    if (rest) ankle.y += (ground.y + ANKLE - ankle.y) * rest;
-    const roll = rollAt(part + 1, LANDS * Math.max(0, 1 - Math.abs(y2 - y1) / 0.25) * long(under, after), LEAVES * long(before, under));
-    other = { ankle, sole: ankle.clone().addScaledVector(UP, -ANKLE), planted: rest > 0.999, way: forward(before.heading + (after.heading - before.heading) * moved), roll };
+    ankle.y += (6.75 * s * (1 - s) ** 2 * LIFT * Math.max(came, goes) + Math.sin(Math.PI * s) ** 2 * (sheer ? 0.03 : Math.abs(y2 - y0) * LIFT_MORE)) * (1 - rest);
+    ankle.y += (ground.y + ANKLE - ankle.y) * rest;
+    const tip = tipAt(part + 1);
+    other = { ankle, sole: ankle.clone().addScaledVector(UP, -ANKLE), planted: rest > 0.999, way: forward(before.heading + (after.heading - before.heading) * moved - before.side * TOES_OUT), roll: (tip * (tip > 0 ? lands : came) * Math.PI) / 180 };
   }
   const [left, rightFoot] = under.side > 0 ? [other, stand] : [stand, other];
 
-  // The hips turn with the legs, and the shoulders and arms against them.
-  const legs = Math.sin(Math.PI * part) * under.side * (part < 0 ? long(before, under) : long(under, after)), arm = legs * swing;
-  const hipAt = (side: number) => right.clone().multiplyScalar(side * HALF_WIDTH).addScaledVector(front, -side * legs * HIPS_TURN);
+  /* The body. All of it goes in waves, once for every two steps, or once a step for what both legs do. Each part comes a little after the one below it, and no two steps are quite the same. */
+  const wave = (late: number) => -Math.sin(Math.PI * (cycle - late)), over = (late: number) => -Math.cos(Math.PI * (cycle - late)), own = 1 + 0.07 * Math.sin(cycle * 0.83) + 0.05 * Math.sin(cycle * 0.37 + 2);
+  const turned = wave(0.04) * HIPS_TURN * stride, sway = over(0.06) * SWAYS * stride, drop = over(-0.16) * DROPS * stride;
+  const hipAt = (side: number) => right.clone().multiplyScalar(side * HALF_WIDTH + sway).addScaledVector(front, -side * turned).addScaledVector(UP, side * drop - 0.02);
   const highest = (ankle: Vector3, side: number) => {
-    const hip = hipAt(side).add(ground);
-    return ankle.y + Math.sqrt(Math.max(0, REACH * REACH - (hip.x - ankle.x) ** 2 - (hip.z - ankle.z) ** 2)) + 0.02;
+    const hip = hipAt(side), x = ground.x + hip.x - ankle.x, z = ground.z + hip.z - ankle.z;
+    return ankle.y + Math.sqrt(Math.max(0, REACH * REACH - x * x - z * z)) - hip.y;
   };
-  const hips = ground.clone().setY(softMin(ground.y + HIPS, softMin(highest(left.ankle, -1), highest(rightFoot.ankle, 1))) - crouch);
+  // Over the standing leg it's as high as that's long. Between two steps it's as low as the leg in front needs to reach the ground, and longer steps need more.
+  const step = (Math.hypot(under.middle.x - before.middle.x, under.middle.z - before.middle.z) * (0.5 - part) + Math.hypot(after.middle.x - under.middle.x, after.middle.z - under.middle.z) * (0.5 + part)) * (1 - rest);
+  const reach = Math.max(0, (0.5 + BOTH) * step - AHEAD - HIPS_TURN), low = Math.min(HIPS, Math.sqrt(Math.max(0.3, REACH * REACH - reach * reach)) + 0.104), high = HIPS + (AT_REST - HIPS) * (1 - stride);
+  const bob = high - ((high - low) / 1.81) * (1 - Math.cos(2 * Math.PI * cycle)) * (sheer ? 0.6 : 1);
+  const hips = ground.clone().setY(softMin(ground.y + bob, softMin(highest(left.ankle, -1), highest(rightFoot.ankle, 1)), 0.02) - crouch);
+  /** A point of the body: how high above the hips, how far ahead, and how far to the right of the middle. */
   const place = (up: number, ahead: number, aside = 0) => hips.clone().addScaledVector(UP, up).addScaledVector(front, ahead).addScaledVector(right, aside);
+  const lean = 0.012 * stride * Math.cos(2 * Math.PI * (cycle - 0.55)), twisted = wave(0.14) * SHOULDERS_TURN * stride * own, tilt = -over(0.04) * SHOULDERS_TILT * stride;
+  const chest = place(0.44, 0.02 + 0.02 * stride + lean, sway * 0.8), neck = place(0.57, 0.02 + 0.03 * stride + lean * 1.2, sway * 0.6);
 
-  /** An arm hangs from the shoulder and swings from there. The elbow bends more on the way forward. */
+  /** An arm hangs from the shoulder and swings from there. The forearm comes after it, and bends more on the way forward. */
   const armOf = (side: number) => {
-    const ahead = arm * side, upper = 0.38 * ahead - 0.04, lower = upper + 0.24 + 0.2 * ahead * swing, shoulder = place(0.47, 0.02 + ahead * SHOULDERS_TURN, side * 0.2);
-    const elbow = shoulder.clone().addScaledVector(UP, -UPPER_ARM * Math.cos(upper)).addScaledVector(front, UPPER_ARM * Math.sin(upper)).addScaledVector(right, side * 0.035);
-    return { shoulder, elbow, hand: elbow.clone().addScaledVector(UP, -FOREARM * Math.cos(lower)).addScaledVector(front, FOREARM * Math.sin(lower)).addScaledVector(right, side * -0.015) };
+    const ahead = (late: number) => wave(late) * side * stride * swing * own, upper = 0.36 * ahead(0.1) - 0.05, lower = upper + 0.2 + 0.17 * stride * swing * (1 + ahead(0.24));
+    const shoulder = place(0.475 + side * tilt, 0.01 + 0.02 * stride + lean + side * twisted, side * 0.19 + sway * 0.75);
+    const elbow = shoulder.clone().addScaledVector(UP, -UPPER_ARM * Math.cos(upper)).addScaledVector(front, UPPER_ARM * Math.sin(upper)).addScaledVector(right, side * 0.04);
+    return { shoulder, elbow, hand: elbow.clone().addScaledVector(UP, -FOREARM * Math.cos(lower)).addScaledVector(front, FOREARM * Math.sin(lower)).addScaledVector(right, side * (-0.02 - 0.03 * Math.max(0, ahead(0.24)))) };
   };
   const legOf = (side: number, { ankle, way, roll }: typeof stand) => {
-    const hip = hipAt(side).add(hips).addScaledVector(UP, -0.02), tip = roll - 0.2;
-    return { hip, ankle, knee: kneeOf(hip, ankle, front), toe: ankle.clone().addScaledVector(way, TOE * Math.cos(tip)).addScaledVector(UP, TOE * Math.sin(tip)) };
+    const hip = hipAt(side).add(hips), tip = roll - 0.2;
+    return { hip, ankle, knee: kneeOf(hip, ankle, front.clone().lerp(way, 0.5)), toe: ankle.clone().addScaledVector(way, TOE * Math.cos(tip)).addScaledVector(UP, TOE * Math.sin(tip)) };
   };
   const [aL, aR, lL, lR] = [armOf(-1), armOf(1), legOf(-1, left), legOf(1, rightFoot)];
+  // The head holds still over all of it.
+  const crown = place(0.8, 0.04 + 0.03 * stride + lean * 0.5, sway * 0.5);
+  hips.addScaledVector(right, sway);
   const joints: Record<Joint, Vector3> = {
-    hips, chest: place(0.44, 0.03), neck: place(0.57, 0.04), crown: place(0.8, 0.06),
+    hips, chest, neck, crown,
     shoulderL: aL.shoulder, elbowL: aL.elbow, handL: aL.hand, shoulderR: aR.shoulder, elbowR: aR.elbow, handR: aR.hand,
     hipL: lL.hip, kneeL: lL.knee, ankleL: lL.ankle, toeL: lL.toe, hipR: lR.hip, kneeR: lR.knee, ankleR: lR.ankle, toeR: lR.toe,
   };

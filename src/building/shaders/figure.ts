@@ -13,7 +13,8 @@ vec3 place(float along, vec2 round_, float size){
   return mix(a,b,along)+(side*round_.x+front*round_.y*shape.z)*width;
 }`;
 
-export const GLYPH_VERTEX = (joints: number, size: number) => `
+/** `hips` is which joint those are. */
+export const GLYPH_VERTEX = (joints: number, size: number, hips: number) => `
 ${PLACE(joints, size)}
 in vec3 spot;                              // how far along the part, the angle round it, and a random number
 uniform vec3 tint; uniform float letters, time;
@@ -27,7 +28,11 @@ void main(){
   // Every character changes now and then, each at its own pace.
   float tick=floor(time*(1.2+spot.z*3.)+spot.z*50.), pick=chance(vec2(tick*7.,spot.z*977.+float(gl_InstanceID)*1.7)), flare=fract(pick*13.7);
   vUv=vec2((floor(pick*letters)+position.x+.5)/letters,.5-position.y);
-  vColor=tint*(.75+.8*flare*flare)*mix(.45,1.,smoothstep(0.,.9,facing));
+  vColor=tint*(.75+.8*flare*flare)*mix(.1,1.,smoothstep(.1,.95,facing));
+
+  // Arms and legs have to stand out from the body and from each other, or nobody sees it walk. So whatever is further from you is darker, and so are the sides that face the middle of the body.
+  vec3 off=p-joint[${hips}]; off-=up_*dot(off,up_); float away=length(off);
+  vColor*=mix(.16,1.,smoothstep(-.26*SIZE,.16*SIZE,dot(off,eye)))*mix(1.,mix(.2,1.,smoothstep(-.5,.5,dot(outward,off/max(away,.001)))),smoothstep(.02,.1,away));
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
 

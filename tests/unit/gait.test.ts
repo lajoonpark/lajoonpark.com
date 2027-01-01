@@ -58,6 +58,20 @@ it("walks like a person: both feet are down between steps, a foot lands on its h
   expect(kneeL.clone().sub(hipL).angleTo(ankleL.clone().sub(kneeL))).toBeLessThan(0.45);
 });
 
+it("bends its knees as people do: a little as it lands, nearly straight as it stands, and most of all as the leg swings", () => {
+  const flat: Walk = { toHall: new Matrix4(), start: 6, pace: 1, prints: plant(steps([new Vector3(), new Vector3(0, 0, 20)], { stride: 0.78 })) };
+  // Every 2% of two steps, from when the left foot lands. Step 6 is a left foot.
+  const bends = Array.from({ length: 50 }, (_, i) => { const { hipL, kneeL, ankleL } = bodyAt(flat, i / 25 - 0.6).joints; return (kneeL.clone().sub(hipL).angleTo(ankleL.clone().sub(kneeL)) * 180) / Math.PI; });
+  const most = (from: number, to: number) => Math.max(...bends.slice(from / 2, to / 2));
+  expect(bends[0]).toBeLessThan(25);
+  expect(most(0, 26)).toBeLessThan(33);
+  expect(most(30, 42)).toBeLessThan(20);
+  expect(most(64, 84)).toBeGreaterThan(54);
+  expect(most(64, 84)).toBeLessThan(70);
+  // Nothing snaps.
+  bends.forEach((bend, i) => expect(Math.abs(bend - bends[(i + 1) % 50]!), `at ${i * 2}%`).toBeLessThan(11));
+});
+
 it("walks its whole way without a jump", () => {
   let far = 0, where = "", last = bodyAt(walk, 0);
   for (let clock = FRAME; clock < long; clock += FRAME) {

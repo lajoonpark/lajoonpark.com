@@ -60,7 +60,7 @@ describe("the figure", () => {
   it("always has one foot where it is, and catches up with you step by step", () => {
     const walker = createLeader(SCENES);
     let place = 0.45, clock = 0, before = seen(walker, place).body.feet;
-    for (let i = 0; i < 360; i++) {
+    for (let i = 0; i < 420; i++) {
       const { feet } = seen(walker, (place += i < 240 ? 0.00015 : 0), (clock += 1 / 60), 1 / 60).body;
       expect(feet.filter(({ planted }) => planted).length).toBeGreaterThan(0);
       feet.forEach((foot, k) => { if (foot.planted && before[k]!.planted) expect(foot.at.distanceTo(before[k]!.at)).toBeLessThan(0.002); });

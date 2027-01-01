@@ -1,171 +1,222 @@
-/* Site-only rules for pieces the Agentic system doesn't ship (the Sienna showcase).
-   Tokens only: no new colours, radii or easings. Prefix lp- keeps them apart from ag-. */
+@import "@fontsource-variable/big-shoulders-display/wght.css";
+@import "@fontsource-variable/jetbrains-mono/wght.css";
 
-body {
-  margin: 0;
-  background: var(--ag-bg);
+:root {
+  --void: #000;
+  --tube: #eefaf1;
+  --dim: #b9c4be;
+  /* The page at the end. */
+  --paper: #ecece8;
+  --ink: #0f0f0f;
+  --faded: #56564f;
+  --gutter: clamp(1.125rem, 2.4vw, 2.25rem);
+  /* The same two as in src/lib/type.ts. */
+  --painted: "Big Shoulders Display Variable", "Arial Narrow", Impact, sans-serif;
+  --typed: "JetBrains Mono Variable", ui-monospace, Menlo, monospace;
 }
+
+*, *::before, *::after { box-sizing: border-box; }
+* { margin: 0; }
 
 html {
-  scroll-behavior: smooth;
-  scroll-padding-top: var(--ag-header);
+  color-scheme: dark;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
+body {
+  overflow-x: clip;
+  background: var(--void);
+  color: var(--tube);
+  font-family: var(--typed);
+  font-size: 0.9375rem;
+  line-height: 1.55;
 }
 
-/* The hero wordmark sits at z-index 60, above the header (50): lift the open mobile menu over it */
-.ag .ag-site-header.ag-is-open {
-  z-index: 61;
-}
+/* Names are painted, in capitals. Everything else is typed. */
+.brand, .word, .projects h3, .lost h1 { font-family: var(--painted); font-weight: 800; text-transform: uppercase; }
 
-/* Sienna showcase: one dark frame, inset like the hero, with the real screenshot edge to edge on top */
-.ag .lp-sienna {
-  padding-block: var(--ag-space) calc(var(--ag-space) * 0.8);
-}
+a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.3em; }
+::selection { background: var(--tube); color: var(--void); }
+img, canvas { display: block; }
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 
-.ag .lp-show {
-  margin-inline: var(--ag-frame);
+:focus-visible { outline: 2px solid var(--tube); outline-offset: 4px; }
+
+/* Only heard. */
+.sr, .scene [data-spot]:not([data-here], :focus-visible), [data-live] [data-here] > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  border-radius: var(--ag-r-xl);
-  background: var(--ag-panel);
-  color: var(--ag-on-panel);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
-/* The system's focus ring is ink, which vanishes on the panel */
-.ag .lp-show :focus-visible {
-  outline-color: var(--ag-on-panel);
+/* Something the keyboard has reached that isn't in the picture, or not yet. It never moves the page by itself: the building does. */
+.scene [data-spot] { position: fixed !important; z-index: 2; }
+
+.scene [data-spot]:focus-visible:not([data-here]) {
+  left: 50%;
+  bottom: 4.5rem;
+  padding: 0.625rem 1rem;
+  background: rgb(0 0 0 / 0.85);
+  translate: -50%;
 }
 
-/* Holds the 1280:602 frame before the image arrives, so nothing jumps */
-.ag .lp-show-shot {
-  position: relative;
-  aspect-ratio: 1280 / 602;
-  background: var(--ag-panel);
+/* A link that's part of the building lies over what's painted there, so it has no words of its own. */
+[data-live] [data-here] {
+  z-index: 1;
+  left: var(--left);
+  top: var(--top);
+  width: var(--width);
+  height: var(--height);
 }
 
-.ag .lp-show-shot img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+[data-live] [data-here]:hover::after {
+  position: absolute;
+  inset: auto 0 0;
+  height: 1px;
+  background: currentcolor;
+  content: "";
 }
 
-.ag .lp-show-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: 48px clamp(32px, 6vw, 96px);
-  padding: clamp(28px, 4.4vw, 68px) clamp(20px, 3.4vw, 52px);
-}
-
-.ag .lp-show-text {
-  max-width: 34ch;
-  font-family: var(--ag-font-display);
-  font-size: var(--ag-card);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.2;
-}
-
-.ag .lp-show-text .ag-it {
-  font-size: 1.08em;
-  color: var(--ag-accent);
-}
-
-.ag .lp-show-actions {
+/* The top bar and the corner sit on the hall. Their shade keeps the words readable over a bright light. */
+.bar, .corner {
+  position: fixed;
+  z-index: 2;
+  inset-inline: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 18px 30px;
-  margin-top: clamp(28px, 3.4vw, 48px);
-}
-
-.ag .lp-show-src {
-  font-size: var(--ag-small);
+  padding-inline: var(--gutter);
+  font-size: 0.8125rem;
   font-weight: 500;
+  text-shadow: 0 1px 0.375rem rgb(0 0 0 / 0.9);
+  opacity: var(--inside, 1);
+  pointer-events: none;
+}
+/* The page at the end has its own. */
+[data-there] :is(.bar, .corner) { visibility: hidden; }
+/* What shows for a moment when you pull the page past its end. */
+[data-there], [data-there] body { background: var(--paper); }
+
+.bar > *, .corner > * { pointer-events: auto; }
+
+.bar {
+  top: 0;
+  gap: clamp(1rem, 2vw, 1.75rem);
+  padding-block: 0.625rem 1.5rem;
+  background: linear-gradient(rgb(0 0 0 / 0.72), transparent);
 }
 
-.ag .lp-show-install {
-  color: var(--ag-panel-muted);
-  font-size: var(--ag-small);
+.corner {
+  bottom: 0;
+  justify-content: flex-end;
+  gap: 1rem;
+  padding-block: 1.75rem max(0.625rem, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.72));
 }
 
-.ag .lp-show-install a {
-  color: var(--ag-on-panel);
+.brand { margin-right: auto; font-size: 1.375rem; letter-spacing: 0.01em; }
+
+:is(.brand, .quiet) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  text-decoration: none;
 }
 
-.ag .lp-show-h {
-  margin-bottom: 16px;
-  color: var(--ag-panel-muted);
+.controls { display: flex; gap: clamp(1rem, 2vw, 1.75rem); }
+
+.quiet:hover { text-decoration: underline 1px; text-underline-offset: 0.3em; }
+
+/* Small screens and touch screens: every scene's picture, one under another. */
+.journey { padding-top: 3.25rem; }
+.stage { display: none; }
+.scene picture { display: block; }
+.told { display: none; }
+.scene img { width: 100%; height: auto; }
+/* These need the 3D building to be running. */
+[data-pause], [data-sound] { display: none; }
+[data-fps] { font-variant-numeric: tabular-nums; }
+
+/* Where the building ends, there's an ordinary page. Here it simply follows the last picture, and covers the bars that belong to the building. */
+.last {
+  position: relative;
+  z-index: 3;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(1.5rem, 4vh, 3rem);
+  min-height: 100svh;
+  padding: 4rem var(--gutter) max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--paper);
+  color: var(--ink);
+  font-size: clamp(0.9375rem, 0.7rem + 0.33vw, 1.25rem);
+}
+.last ::selection { background: var(--ink); color: var(--paper); }
+.last :focus-visible { outline-color: var(--ink); }
+.last a:hover { text-decoration-thickness: 2px; }
+/* Above the box of the name, which reaches higher than its letters. */
+.last .controls { position: absolute; z-index: 1; top: 0.625rem; right: var(--gutter); font-size: 0.8125rem; font-weight: 500; }
+
+/* Three columns, and the two addresses stand under the first two. */
+.projects, address { display: grid; grid-template-columns: repeat(3, 1fr); column-gap: clamp(1.5rem, 4vw, 4rem); border-top: 1px solid var(--ink); }
+.projects { row-gap: 2.5rem; margin-top: auto; padding-top: 1.25rem; }
+.projects h3 { margin-bottom: 0.75rem; font-size: 2.5em; line-height: 0.9; }
+.projects p { max-width: 34em; text-wrap: balance; }
+.projects ul { margin-top: 1em; padding: 0; list-style: none; }
+.projects li a { display: inline-block; padding-block: 0.15em; }
+.projects .note { margin-top: 1em; color: var(--faded); font-size: 0.8125em; }
+address { padding-top: 0.5rem; font-style: normal; }
+address a { display: inline-flex; align-items: center; justify-self: start; min-height: 2.75rem; }
+@media (width < 56rem) { :is(.projects, address) { grid-template-columns: 1fr; } }
+
+/* The name, as wide as the page, or as wide as leaves room for everything under it. Its letters touch the edges of their box on all four sides.
+   In widths of the name, its font is 1 / 4.595 and a capital is 0.1741 tall. Its first letter starts 0.0432 em late. */
+.word { container-type: inline-size; width: min(100%, (100vh - 25rem) / 0.1741); }
+.word p { height: 17.41cqw; font-size: 21.76cqw; line-height: 0.8; white-space: nowrap; }
+.word span { display: block; margin-left: -0.0432em; translate: 0 0.0145em; }
+
+/* Anywhere with a mouse and enough room, each scene has its own stretch of the page, and its picture stays put for all of it. */
+@media (min-width: 900px) and (hover: hover) and (pointer: fine) {
+  .journey { position: relative; display: block; padding: 0; }
+  .scene { height: 100vh; }
+  .js .scene { height: 600vh; }
+  /* The rooms with the longest way through them. */
+  .js :is([data-scene="hall"], [data-scene="door"]) { height: 700vh; }
+  .js :is([data-scene="sienna"], [data-scene="collateral"], [data-scene="solan"]) { height: 800vh; }
+  .scene picture { position: sticky; top: 0; display: block; height: 100vh; }
+  .scene img { height: 100%; object-fit: cover; }
+
+  /* The hall starts from the same view as its picture, so the picture seems to come to life. */
+  .stage { position: fixed; inset: 0; display: block; pointer-events: none; }
+  .stage canvas { width: 100%; height: 100%; opacity: 0; transition: opacity 0.6s; }
+  [data-live] .stage canvas { opacity: 1; }
+  /* Once the building is running, only the first scene's picture is ever needed. The others go when the canvas has faded in.
+     Their boxes stay, or the words after them would move and the browser would scroll the page along. */
+  .scene ~ .scene img { transition: display 0.6s allow-discrete; }
+  [data-live] .scene ~ .scene img { display: none; }
+  /* So what they showed is told here instead. */
+  [data-live] .told { display: block; }
+  [data-live] [data-sound], [data-live]:not([data-calm]) [data-pause] { display: inline-flex; }
+
+  /* While the building runs, the page lies under it. src/building/page.ts puts it in the last opening. */
+  .end { min-height: 100vh; }
+  [data-live] .last { position: fixed; inset: 0; z-index: auto; min-height: 0; background: none; opacity: 0; transform-origin: 0 0; pointer-events: none; }
+  [data-page] .last { opacity: 1; }
+  [data-there] .last { pointer-events: auto; }
+  /* The opening is square, and a little bigger than any window. */
+  [data-live] .last::before { position: absolute; z-index: -1; top: 50%; left: 50%; width: calc(max(100vw, 100vh) * 1.04); aspect-ratio: 1; background: var(--paper); translate: -50% -50%; content: ""; }
 }
 
-.ag .lp-show-code {
-  margin: 12px 0 18px;
-  padding: 14px 16px;
-  border-radius: var(--ag-r-md);
-  background: color-mix(in oklab, var(--ag-on-panel) 6%, transparent);
-  box-shadow: inset 0 0 0 var(--ag-hairline) var(--ag-panel-line);
-  color: var(--ag-on-panel);
-  font-family: var(--ag-font-mono);
-  font-size: 13px;
-  line-height: 1.7;
-  /* Wrap the long tap line instead of scrolling: copying still gives the original two lines */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
-/* One block per command, with a hanging indent so a wrapped line reads as a continuation */
-.ag .lp-show-code span {
-  display: block;
-  padding-left: 2ch;
-  text-indent: -2ch;
-}
-
-.ag .lp-show-spec {
+.lost {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
-  margin: 28px 0 0;
-  padding-top: 22px;
-  border-top: var(--ag-hairline) solid var(--ag-panel-line);
+  align-content: center;
+  justify-items: start;
+  gap: 2rem;
+  min-height: 100dvh;
+  padding: 4.5rem var(--gutter);
 }
 
-.ag .lp-show-spec dt {
-  color: var(--ag-panel-muted);
-}
-
-.ag .lp-show-spec dd {
-  margin: 4px 0 0;
-  color: var(--ag-on-panel);
-  font-family: var(--ag-font-display);
-  font-size: 19px;
-  font-weight: 600;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
-}
-
-.ag .lp-show-note {
-  padding: 18px clamp(20px, 3.4vw, 52px) 22px;
-  border-top: var(--ag-hairline) solid var(--ag-panel-line);
-  color: var(--ag-panel-muted);
-}
-
-.ag .ag-foot-mark {
-  padding-bottom: 0.18em;
-}
-
-@media (max-width: 860px) {
-  .ag .lp-show-body {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* On phones the screenshot is too short to carry the caption chip without hiding the scene */
-@media (max-width: 559.98px) {
-  .ag .lp-show-shot figcaption {
-    display: none;
-  }
-}
+.lost h1 { max-width: 7em; font-size: clamp(3.5rem, 11vw, 9rem); line-height: 0.92; text-wrap: balance; }

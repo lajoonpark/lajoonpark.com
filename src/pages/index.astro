@@ -1,127 +1,89 @@
 ---
-import Base from '../layouts/Base.astro';
-import { site } from '../data/site';
-import { sienna } from '../data/sienna';
+import Still from "../components/Still.astro";
+import Layout from "../layouts/Layout.astro";
+import { LINKS } from "../lib/site";
+import { PROJECTS, WORDS } from "../lib/words";
 
-const year = new Date().getUTCFullYear();
+const outside = { target: "_blank", rel: "noopener noreferrer" };
+const { sienna, collateral, solan } = PROJECTS;
+const said = (lines: readonly string[]) => lines.join(" ");
 ---
 
-<Base title={`${site.name} — ${site.role}`} description={`${site.lede} ${site.ledeMuted}`}>
-  <header class="ag-site-header">
-    <a class="ag-logo" href="#top">{site.name}</a>
-    <nav class="ag-nav" id="ag-site-nav" aria-label="Main">
-      <a class="ag-link" href="#sienna">Sienna</a>
-      <a class="ag-link" href="#install">Install</a>
-      <a class="ag-link" href="#contact">Contact</a>
-    </nav>
-    <div class="ag-header-end">
-      <a class="ag-btn ag-btn--sm" href={sienna.url}>Open Sienna</a>
-      <button class="ag-menu-btn" type="button" aria-expanded="false" aria-controls="ag-site-nav"
-        ><span class="ag-menu-lines" aria-hidden="true"></span><span class="ag-sr">Menu</span></button
-      >
-    </div>
-  </header>
-
-  <main id="top">
-    <section class="ag-hero">
-      <div class="ag-hero-frame">
-        <div class="ag-hero-photo">
-          <canvas class="ag-art ag-hero-base" data-ag-art="silk" data-ag-pal="night" data-ag-seed="7" data-ag-gain=".55" data-ag-scale=".5" role="img" aria-label="Dark satin surface catching a soft light"></canvas>
-          <canvas class="ag-art" data-ag-art="none" data-ag-seed="7" data-ag-live aria-hidden="true"></canvas>
-        </div>
-        <div class="ag-hero-shade" aria-hidden="true"></div>
-        <div class="ag-grain" aria-hidden="true"></div>
-      </div>
-      <div class="ag-hero-inner">
-        <div class="ag-hero-top">
-          <p class="ag-wordmark" style={`--ag-len:${site.name.length}`}>{site.name}</p>
-          <p class="ag-hero-studio">{site.role} <span class="ag-it">’{String(year).slice(2)}</span></p>
-        </div>
-        <div class="ag-hero-marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="ag-hero-bottom">
-          <h1 class="ag-hero-lede">{site.lede} <span>{site.ledeMuted}</span></h1>
-          <ul class="ag-hero-list">
-            <li><span>01</span>{sienna.name}</li>
-          </ul>
-          <div class="ag-person">
-            <div class="ag-person-photo">
-              <canvas class="ag-art" data-ag-art="bust" data-ag-pal="bone" data-ag-seed="21" role="img" aria-label="Polished stone head sculpture, generated in code"></canvas>
-            </div>
-            <div class="ag-person-body">
-              <p class="ag-person-role">{site.role} <span>Building {sienna.name}</span></p>
-              <p class="ag-person-name">{site.name}</p>
-              <a class="ag-btn ag-btn--sm" href={`mailto:${site.email}`}>Say hello</a>
-            </div>
-          </div>
-        </div>
-      </div>
+<Layout>
+  <!-- One section for each scene. The picture and the 3D building carry the words, painted on the concrete, so here they're only heard.
+       Links marked data-spot are laid over the same words in the building while it runs. -->
+  <div class="journey">
+    <section class="scene" data-scene="hall">
+      <Still scene="hall" alt={WORDS.hallPicture} first />
+      <h1 class="sr">{said(WORDS.hall)}</h1>
     </section>
-
-    <section class="lp-sienna" id="sienna" aria-labelledby="sienna-title">
-      <div class="ag-sec-head ag-wrap">
-        <div>
-          <span class="ag-mono ag-sec-tag">Now building</span>
-          <h2 class="ag-title ag-dot" id="sienna-title">Si<span class="ag-it">enna</span></h2>
-        </div>
-        <p class="ag-sec-lede">{sienna.tagline}</p>
-      </div>
-
-      <div class="lp-show">
-        <figure class="lp-show-shot">
-          <img
-            src={sienna.shot.src}
-            width={sienna.shot.width}
-            height={sienna.shot.height}
-            alt={sienna.shot.alt}
-            loading="lazy"
-            decoding="async"
-          />
-          <figcaption class="ag-project-chip ag-mono">A real frame · dusk, on the walk in</figcaption>
-        </figure>
-
-        <div class="lp-show-body">
-          <div class="lp-show-story">
-            <p class="lp-show-text">
-              You walk down a Tuscan alley and into the shop, where your YouTube Music shelves are <span class="ag-it">racks of records</span>.
-              Pick one up and its vinyl flies out of the sleeve and lands on a little suitcase record player.
-              The sky outside follows your real clock, and the lanterns come on <span class="ag-it">one by one</span> at dusk.
-            </p>
-            <div class="lp-show-actions">
-              <a class="ag-btn ag-btn--light" href={sienna.url}>Open the shop<span class="ag-sr"> at sienna.lajoonpark.com</span></a>
-              <a class="ag-link ag-link--under lp-show-src" href={sienna.sourceBranch}>Source on GitHub</a>
-            </div>
-          </div>
-
-          <div class="lp-show-install" id="install">
-            <h3 class="lp-show-h ag-mono">Install</h3>
-            <p>Sienna only runs from source for now. With Node.js 22.12 or newer:</p>
-            <pre class="lp-show-code"><code>{sienna.source.map((line) => <span>{line}</span>)}</code></pre>
-            <p>Homebrew and release downloads aren’t available yet; the app currently lives on the <code>dev</code> branch.</p>
-            <dl class="lp-show-spec">
-              {sienna.specs.map((s) => (
-                <div><dt class="ag-mono">{s.label}</dt><dd>{s.value}</dd></div>
-              ))}
-            </dl>
-          </div>
-        </div>
-
-        <p class="lp-show-note ag-mono">{sienna.disclaimer}</p>
-      </div>
+    <section class="scene" data-scene="sienna">
+      <Still scene="sienna" alt={WORDS.siennaPicture} />
+      <h2 class="sr">{sienna.name}</h2>
+      <p class="sr">{said(sienna.lines)}</p>
+      <a href={LINKS.sienna} {...outside} data-spot="sienna"><span>{sienna.links[0]}</span></a>
+      <a href={LINKS.siennaCode} {...outside} data-spot="sienna-code"><span>{sienna.links[1]}</span></a>
+      <p class="sr">{said(sienna.note)}</p>
     </section>
-  </main>
+    <section class="scene" data-scene="collateral">
+      <Still scene="collateral" alt={WORDS.collateralPicture} />
+      <h2 class="sr">{collateral.name}</h2>
+      <p class="sr">{said(collateral.lines)}</p>
+    </section>
+    <section class="scene" data-scene="solan">
+      <Still scene="solan" alt={WORDS.solanPicture} />
+      <h2 class="sr">{solan.name}</h2>
+      <p class="sr">{said(solan.lines)}</p>
+      <p class="sr">{said(solan.note)}</p>
+    </section>
+    <section class="scene" data-scene="door">
+      <Still scene="door" alt={WORDS.doorPicture} />
+    </section>
+    <!-- Where the building ends, there's an ordinary page. While the building runs, this lies under it, and shows through its last opening. -->
+    <div class="end" id="projects">
+      <div class="last" data-last>
+        <div class="controls" data-controls>
+          <button type="button" class="quiet" data-sound>{WORDS.sound}</button>
+          <button type="button" class="quiet" data-pause>{WORDS.pause}</button>
+        </div>
+        <div class="word">
+          <p><span>{WORDS.name}</span></p>
+        </div>
+        <h2 class="sr">{WORDS.projects}</h2>
+        <div class="projects">
+          <section>
+            <h3>{sienna.name}</h3>
+            <p>{said(sienna.lines)}</p>
+            <ul>
+              <li><a href={LINKS.sienna} {...outside}>{sienna.links[0]}</a></li>
+              <li><a href={LINKS.siennaCode} {...outside}>{sienna.links[1]}</a></li>
+            </ul>
+            <p class="note">{said(sienna.note)}</p>
+          </section>
+          <section>
+            <h3>{collateral.name}</h3>
+            <p>{said(collateral.lines)}</p>
+          </section>
+          <section>
+            <h3>{solan.name}</h3>
+            <p>{said(solan.lines)}</p>
+            <p class="note">{said(solan.note)}</p>
+          </section>
+        </div>
+        <address>
+          <a href={`mailto:${LINKS.email}`}>{LINKS.email}</a>
+          <a href={LINKS.github} {...outside}>{LINKS.github.replace("https://", "")}</a>
+        </address>
+      </div>
+    </div>
+    <div class="stage" data-stage></div>
+  </div>
+  <div slot="corner" class="controls">
+    <button type="button" class="quiet" data-sound>{WORDS.sound}</button>
+    <button type="button" class="quiet" data-pause>{WORDS.pause}</button>
+  </div>
+</Layout>
 
-  <footer class="ag-site-footer" id="contact">
-    <div class="ag-foot-top ag-wrap">
-      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Say hello</p><a class="ag-foot-big ag-link" href={`mailto:${site.email}`}>{site.email}</a></div>
-      <nav class="ag-foot-col" aria-label="Footer"><p class="ag-foot-h ag-mono">Pages</p><a class="ag-link" href="#sienna">Sienna</a><a class="ag-link" href="#install">Install</a></nav>
-      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Project</p><a class="ag-link" href={sienna.url}>{sienna.name}</a></div>
-      <div class="ag-foot-col"><p class="ag-foot-h ag-mono">Elsewhere</p><a class="ag-link" href={site.github}>GitHub</a></div>
-    </div>
-    <div class="ag-foot-mark-wrap"><p class="ag-foot-mark" style={`--ag-len:${site.name.length}`}>{site.name}</p></div>
-    <div class="ag-foot-bottom ag-wrap">
-      <p>© {year} {site.name}</p>
-      <p class="ag-mono">Hero art generated in code</p>
-      <a class="ag-link" href={site.sourceRepo}>Source</a>
-    </div>
-  </footer>
-</Base>
+<script>
+  import "../building/start";
+</script>

@@ -1,0 +1,52 @@
+---
+import painted from "@fontsource-variable/big-shoulders-display/files/big-shoulders-display-latin-wght-normal.woff2?url";
+import typed from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
+import { WORDS } from "../lib/words";
+import "../styles/site.css";
+
+const { title, description } = WORDS;
+/** Posts that link here show this picture. It has to be a whole address, so without one there's no preview. */
+const preview = Astro.site && new URL("/preview.jpg", Astro.site).href;
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script is:inline>document.documentElement.classList.add("js");</script>
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {Astro.site && <link rel="canonical" href={new URL(Astro.url.pathname, Astro.site).href} />}
+    {preview && (
+      <>
+        <meta property="og:type" content="website" />
+        <meta property="og:url" content={Astro.site!.href} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={preview} />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
+        <meta property="og:image:alt" content={WORDS.hallPicture} />
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
+    <meta name="theme-color" content="#000000" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {[painted, typed].map((font) => <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />)}
+  </head>
+  <body>
+    <header class="bar">
+      <a class="brand" href="/">{WORDS.name}</a>
+      <a class="quiet" href={Astro.url.pathname === "/" ? "#projects" : "/#projects"}>{WORDS.skip}</a>
+    </header>
+
+    <main>
+      <slot />
+    </main>
+
+    <footer class="corner">
+      <slot name="corner" />
+    </footer>
+  </body>
+</html>

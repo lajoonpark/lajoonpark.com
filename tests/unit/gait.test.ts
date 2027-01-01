@@ -39,9 +39,23 @@ it("legs never stretch, each stays on its own side, and bodies keep their shape"
       expect(j[`knee${s}`].distanceTo(j[`ankle${s}`])).toBeCloseTo(LEG / 2, 3);
     }
     expect(j.hips.distanceTo(j.crown)).toBeGreaterThan(0.75);
-    expect(feet.filter(({ planted }) => planted)).toHaveLength(1);
+    expect(feet.some(({ planted }) => planted)).toBe(true);
     expect(j.hipR.clone().sub(j.hipL).dot(right)).toBeGreaterThan(0.1);
   }
+});
+
+it("walks like a person: both feet are down between steps, a foot lands on its heel and leaves from its toes, and the leg it stands on is nearly straight", () => {
+  const flat: Walk = { toHall: new Matrix4(), start: 4, pace: 1, prints: plant(steps([new Vector3(), new Vector3(0, 0, 20)], { stride: 0.95 })) };
+  let both = 0, all = 0;
+  for (let clock = 0; clock < 4; clock += 0.01, all++) if (bodyAt(flat, clock).feet.every(({ planted }) => planted)) both++;
+  expect(both / all).toBeGreaterThan(0.12);
+  expect(both / all).toBeLessThan(0.3);
+  // Step 4 is a left foot. It's right under the body now, and it landed half a step ago.
+  const tip = (clock: number) => { const { toeL, ankleL } = bodyAt(flat, clock).joints; return toeL.y - ankleL.y; };
+  expect(tip(-0.58)).toBeGreaterThan(0);
+  expect(tip(0.58)).toBeLessThan(-0.08);
+  const { hipL, kneeL, ankleL } = bodyAt(flat, 0).joints;
+  expect(kneeL.clone().sub(hipL).angleTo(ankleL.clone().sub(kneeL))).toBeLessThan(0.45);
 });
 
 it("walks its whole way without a jump", () => {

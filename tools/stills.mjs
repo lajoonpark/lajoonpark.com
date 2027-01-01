@@ -10,7 +10,7 @@ const HEAVIEST = { portrait: 190_000 }, USUAL = 260_000;
 /** The place and time of each scene's picture: where its headline lines up, with the figure in the middle of a step. */
 const MOMENTS = { hall: [0, 0], sienna: [1.38, 8], collateral: [2.36, 8], solan: [3.38, 8], door: [4.36, 8] };
 /** The place and time of the figure that walks over the name. */
-const WALKERS = [Object.keys(MOMENTS).length, 14];
+const WALKERS = [Object.keys(MOMENTS).length, 16.25];
 
 const asked = process.argv[2], scenes = asked === "preview" || asked === "walkers" ? [] : asked ? [asked] : Object.keys(MOMENTS);
 const browser = await openBrowser();

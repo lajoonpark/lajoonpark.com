@@ -11,9 +11,12 @@ import { joinOf } from "./ways";
 /** How much larger than life it is. */
 export const SIZE = 1.25;
 /** How long its steps are on the flat, and how many treads it takes at a time, in its own measure. */
-const STRIDE = { stride: 0.8, run: RUN / SIZE, treads: 2 };
+const STRIDE = { stride: 0.95, run: RUN / SIZE, treads: 2 };
 /** How quickly it catches up with where it should be, and how slow it must be going to come to rest, in steps a second. */
 const CATCHES_UP = 7, RESTS = 0.25;
+/** It never takes more steps a second than this, however fast you scroll, so it always walks and never runs. Then the ground goes by under its feet.
+    Once you slow down, it gets its feet back on its own footprints, going up to this much quicker or slower. */
+const BRISK = 2, EVENS_OUT = 0.5;
 /** How far the boat moves with the water: up and down in metres, and from side to side in radians. */
 const HEAVE = 0.07, ROLL = 0.035;
 
@@ -105,7 +108,7 @@ export function createLeader(scenes: SceneDef[]) {
   /** It lies still at both ends, so nobody has to jump. */
   const looseAt = (place: number) => (standing ? smooth((place - sails[0]) / 0.04) * smooth((sails[1] - place) / 0.04) : 0);
 
-  let now: { which: number; step: number } | undefined, before = 0, swing = 1, body: Body, boatNow: Matrix4 | undefined;
+  let now: { which: number; step: number } | undefined, before = 0, swing = 1, rest = 0, slip = 0, body: Body, boatNow: Matrix4 | undefined;
 
   return {
     scenes, from, into,
@@ -118,15 +121,22 @@ export function createLeader(scenes: SceneDef[]) {
       if (!now || !dt || now.which !== to.which || Math.abs(now.step - to.step) > 12) {
         now = to;
         swing = 1;
+        rest = slip = 0;
       } else {
-        // When you stop, it finishes its step and waits, with both feet on the ground.
-        const speed = Math.abs(to.step - before) / dt, wish = speed < RESTS ? Math.floor(to.step) + 0.5 : to.step;
-        now.step += (wish - now.step) * (1 - Math.exp(-dt * CATCHES_UP));
+        // When you stop, it finishes its step and waits, with its feet side by side.
+        const speed = Math.abs(to.step - before) / dt, stops = speed < RESTS, was = now.step, end = walks[to.which]!.gone.length - 1.5;
+        const wish = stops ? Math.min(end, Math.ceil(to.step - 0.2)) : to.step, most = stops ? BRISK * 0.75 * dt : Infinity;
+        now.step += Math.min(most, Math.max(-most, (wish - now.step) * (1 - Math.exp(-dt * CATCHES_UP))));
+        const moved = now.step - was, taken = Math.abs(moved) / (1 + (Math.abs(moved) / dt / BRISK) ** 8) ** 0.125, off = slip - Math.round(slip);
+        // `slip` is how many footprints it has gone past without a step.
+        slip = now.step - (was - slip + Math.sign(moved) * taken * (1 + EVENS_OUT * 2 * off * Math.sign(moved)));
+        if (stops) slip -= Math.sign(off) * Math.min(Math.abs(off), dt * BRISK * 0.5);
+        rest += ((stops && Math.abs(wish - now.step) < 0.3 ? 1 : 0) - rest) * (1 - Math.exp(-dt * 6));
         swing += (Math.min(1, speed / 1.5) - swing) * (1 - Math.exp(-dt * 4));
       }
       before = to.step;
       boatNow = boat.at.length ? boatAt(place, clock, looseAt(place)) : undefined;
-      body = sailing(place) ? carry(standing!, boatNow!) : bodyAt(walks[now.which]!.walk, now.step, swing, (1 - swing) * 0.008 * (1 + Math.sin(clock * 1.6)));
+      body = sailing(place) ? carry(standing!, boatNow!) : bodyAt(walks[now.which]!.walk, now.step, { swing, slip, rest, crouch: (1 - swing) * 0.008 * (1 + Math.sin(clock * 1.6)) });
     },
     /** The figure and its boat as they are now, in a scene's own coordinates. */
     seenFrom: (scene: number) => ({ body: carry(body, into[scene]!), boat: boatNow && into[scene]!.clone().multiply(boatNow) }),

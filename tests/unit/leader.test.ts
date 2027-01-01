@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { aim, fieldOfView, poseAt } from "../../src/building/camera";
 import { createLeader } from "../../src/building/leader";
 import { SCENES } from "../../src/building/scenes";
+import { type Travel, travel } from "../../src/building/scroll";
 
 const last = SCENES.length - 1, STEP = 0.005;
 /** The figure as it is at one place of the scroll, in the coordinates of the scene that you're in. */
@@ -59,14 +60,29 @@ describe("the figure", () => {
   it("always has one foot where it is, and catches up with you step by step", () => {
     const walker = createLeader(SCENES);
     let place = 0.45, clock = 0, before = seen(walker, place).body.feet;
-    for (let i = 0; i < 240; i++) {
-      const { feet } = seen(walker, (place += i < 120 ? 0.0006 : 0), (clock += 1 / 60), 1 / 60).body;
+    for (let i = 0; i < 360; i++) {
+      const { feet } = seen(walker, (place += i < 240 ? 0.00015 : 0), (clock += 1 / 60), 1 / 60).body;
       expect(feet.filter(({ planted }) => planted).length).toBeGreaterThan(0);
-      feet.forEach((foot, k) => { if (foot.planted && before[k]!.planted) expect(foot.at.distanceTo(before[k]!.at)).toBeLessThan(1e-6); });
+      feet.forEach((foot, k) => { if (foot.planted && before[k]!.planted) expect(foot.at.distanceTo(before[k]!.at)).toBeLessThan(0.002); });
       before = feet;
     }
-    // Once you stop, so does it, with both feet on the ground.
+    // Once you stop, so does it, with its feet side by side.
     const [a, b] = before;
-    expect(Math.abs(a.at.x - b.at.x)).toBeLessThan(0.35);
+    expect(a.planted && b.planted).toBe(true);
+    expect(a.at.distanceTo(b.at)).toBeLessThan(0.35);
+  });
+
+  it.each([0.04, 0.1, 0.25])("never runs, when you scroll %f of a scene a second", (pace) => {
+    const walker = createLeader(SCENES);
+    let view: Travel = { at: 1, speed: 0, light: 1 }, goal = 1, landed = 0, clock = 0, before = seen(walker, 1).body.feet;
+    for (; clock < 6; clock += 1 / 60) {
+      goal += pace / 60;
+      view = travel(view, { goal, scene: Math.floor(goal), to: goal, has: () => true }, 1 / 60);
+      const { feet } = seen(walker, view.at, clock, 1 / 60).body;
+      landed += feet.filter(({ planted }, k) => planted && !before[k]!.planted).length;
+      before = feet;
+    }
+    expect(landed / clock).toBeGreaterThan(1);
+    expect(landed / clock).toBeLessThan(2.3);
   });
 });

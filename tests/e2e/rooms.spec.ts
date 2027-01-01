@@ -125,7 +125,7 @@ test("footsteps are heard while there's sound, and none are saved up while there
   // The figure only walks while you scroll.
   const before = await started();
   await goTo(page, 0.6);
-  expect(await started()).toBeGreaterThan(before + 6);
+  expect(await started()).toBeGreaterThan(before + 3);
   await page.locator(".corner").getByRole("button", { name: "Mute" }).click();
   await page.waitForTimeout(200);
   const muted = await started();

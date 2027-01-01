@@ -1,10 +1,10 @@
 /* Runs the building: page position in, frames out. */
 import { WORDS } from "../lib/words";
+import { createBoat } from "./boat";
 import { poseAt } from "./camera";
 import { loadFont } from "./font";
-import { HEADLINE_FONT } from "./headline";
+import { FONTS } from "./headline";
 import { holdAt, nearestView, nextOn, type Part, placeOf, sceneAt, scrollFor } from "./journey";
-import { createLeader } from "./leader";
 import { createLoader } from "./loader";
 import { createOverlay } from "./overlay";
 import { createPage, insideAt, settle } from "./page";
@@ -57,14 +57,14 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
 
   /* The scenes. Each is ready once it's painted and has been drawn once, out of sight. */
   const renderer = createRenderer(canvas), painted: (number | undefined)[] = [];
-  const font = loadFont(HEADLINE_FONT), shape = () => stage.clientWidth / stage.clientHeight;
+  const fonts = Promise.all(FONTS.map((font) => loadFont(font))), shape = () => stage.clientWidth / stage.clientHeight;
   function paint(i: number, room: Room) {
     if (painted[i] !== shape()) room.paint((painted[i] = shape()));
   }
   const loader = createLoader<Room>({
     count: SCENES.length,
     async make(i) {
-      const rest = root.hasAttribute("data-live") ? pauseForFrame : pause, [room] = await Promise.all([renderer.load(SCENES[i]!, rest), font]);
+      const rest = root.hasAttribute("data-live") ? pauseForFrame : pause, [room] = await Promise.all([renderer.load(SCENES[i]!, rest), fonts]);
       // In a window that's too small for the building, there's nothing to paint on yet. It happens before the first frame instead.
       if (laidOut()) paint(i, room);
       await rest();
@@ -81,12 +81,12 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
   // The scene you're in comes first. After a reload, the browser may put you back in another one while this waits.
   const current = () => sceneAt(goal, SCENES.length).scene;
   while (!rooms[current()]) await load(current());
-  if (!(await font)) document.fonts.ready.then(() => { painted.length = 0; });
+  if ((await fonts).includes(false)) document.fonts.ready.then(() => { painted.length = 0; });
 
   /* What needs doing before the next frame, however many times it was asked for. */
   let resized = true, ratio = 0;
   const governor = createGovernor(), overlay = createOverlay(stage, SCENES);
-  const leader = createLeader(SCENES), last = document.querySelector<HTMLElement>("[data-last]")!, page = createPage(last);
+  const boat = createBoat(SCENES), last = document.querySelector<HTMLElement>("[data-last]")!, page = createPage(last);
   // A link that's painted in the building is only there from close by, and so is the page at the end. The keyboard takes you to them.
   document.addEventListener("focusin", ({ target }) => {
     if (!(target instanceof HTMLElement) || !target.matches(":focus-visible")) return;
@@ -106,7 +106,7 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
   const beyond = joins.map(() => 0), RISES = 0.8;
 
   /** Everything a room needs to know. `at` is the scene's own progress, which is below 0 for one you haven't reached. */
-  const momentOf = (scene: number, at: number, clock: number): Moment => ({ clock, at, progress: Math.min(1, Math.max(0, at)), ...leader.seenFrom(scene) });
+  const momentOf = (scene: number, at: number, clock: number): Moment => ({ clock, at, progress: Math.min(1, Math.max(0, at)), boat: boat(scene, scene + at, clock) });
 
   function draw(view: Cut, clock: number, dt: number) {
     const { scene, progress } = sceneAt(view.at, SCENES.length), { def } = rooms[scene]!;
@@ -114,7 +114,6 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
     if (resized) blank = false;
     resized = false;
     let pose = settle(def, poseAt(def, progress, clock), progress, shape());
-    leader.step(view.at, clock, dt);
 
     const next = rooms[scene + 1];
     if (next) paint(scene + 1, next);
@@ -125,14 +124,12 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
     if (there) pose = across(pose, joins[scene]!.join);
     paint(shown, room);
     // Once the page at the end covers everything, there's nothing left to draw but the hole it shows through.
-    const covered = page.update(def, progress, clock, renderer.look(pose), stage.clientWidth, stage.clientHeight) && view.light === 1;
+    const covered = page.update(def, progress, renderer.look(pose), stage.clientWidth, stage.clientHeight) && view.light === 1;
     if (!covered || !blank) renderer.draw(room, pose, moment, view.light, there ? { mouth: joins[scene]!.join.mouth } : { came: scene > 0, next: next && { room: next, moment: momentOf(scene + 1, view.at - scene - 1, clock), ...joins[scene]!, shown: beyond[scene]! } });
     blank = covered;
 
     // Muted, its clock stands still, and everything it was told about would sound at once later.
-    if (loud) sound?.update({
-      camera: renderer.camera, bodies: room.figure.now ? [room.figure.now] : [], speed: drift.speed, light: view.light, inside: insideAt(def, progress), water: !!room.def.water, rain: !!room.def.water?.rain,
-    });
+    if (loud) sound?.update({ speed: drift.speed, light: view.light, inside: insideAt(def, progress), water: !!room.def.water, rain: !!room.def.water?.rain });
     overlay.place(shown, moment.progress, renderer.camera);
     frames++;
   }
@@ -253,10 +250,6 @@ export async function run(stage: HTMLElement, canvas: HTMLCanvasElement, wide: M
         meter.getFloatTimeDomainData(wave);
         return Math.sqrt(wave.reduce((sum, v) => sum + v * v, 0) / wave.length);
       },
-      figure() {
-        const { scene } = sceneAt(view.at, SCENES.length), at = leader.seenFrom(scene).body.joints.chest.project(renderer.camera);
-        return { x: at.x / 2 + 0.5, y: 0.5 - at.y / 2, ahead: at.z < 1 };
-      },
       state: () => ({ place: view.at, goal, light: view.light, scene: sceneAt(view.at, SCENES.length).scene, ready: ready(), level, fps, frames }),
       ...createMeasure(() => rooms[sceneAt(view.at, SCENES.length).scene]!.inside),
     };
@@ -273,8 +266,6 @@ declare global {
       state(): { place: number; goal: number; light: number; scene: number; ready: boolean[]; level: number; fps: number; frames: number };
       /** How loud the building is now, from 0 to 1. */
       loudness(): number;
-      /** Where the figure is in the window, as shares of it from the top left, and whether it's in front of you. */
-      figure(): { x: number; y: number; ahead: boolean };
       headlineMatch(): number;
       paintOnBacks(): number;
       pinholes(): number;

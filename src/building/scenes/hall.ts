@@ -1,10 +1,8 @@
 import { WORDS } from "../../lib/words";
-import { PASSAGE, passageEnd, RUN } from "../kit";
+import { passageEnd } from "../kit";
 import type { SceneDef } from "../types";
 
 const FAR = -44;
-/** Where the flight up to the opening starts, and where the passage behind that ends. */
-const FOOT = FAR + 32 * RUN, END = FAR - PASSAGE.deep + 0.01;
 
 /** The first scene. The headline is painted across the stairs, and only lines up from where you start. */
 export const hall: SceneDef = {
@@ -49,7 +47,7 @@ export const hall: SceneDef = {
     lamp(3, 3, -26, 0);
     lamp(3, -4, -36, 1);
 
-    // One flight up to the light at the end is for the figure, and the other makes it look the same whichever way is up.
+    // One flight up to the light at the end is the way out, and the other makes it look the same whichever way is up.
     opening([1, 3]);
   },
 
@@ -73,7 +71,5 @@ export const hall: SceneDef = {
 
   headline: { lines: WORDS.hall, at: 0, widest: 0.86, tallest: 0.72, middle: 0.47 },
   damp: 1,
-  // It walks on a wall, which is the floor by the time you get to it.
-  route: { g: 1, pts: [[0, 0, -11], [0, 0, FOOT], [0, -0.04, FOOT], [0, 5.4, FAR], [0, 5.4, END]], marks: [[0, 0], [0.42, 0.52], [0.557, 0.93], [0.6, 2], [0.715, 3], [0.9, 4]] },
   views: [0, 0.771],
 };

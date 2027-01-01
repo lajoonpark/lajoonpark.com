@@ -11,7 +11,7 @@ const DROPS = 3600, BOX = [44, 30, 44] as const;
 const FALLS = 15, LONG = 0.75, WIDE = 0.011;
 
 const RAIN_VERTEX = `precision highp sampler3D;
-in vec3 spot; uniform float time; uniform vec3 low, high, figureAt, figureColor; out vec2 vAt; out vec3 vColor; ${AIR_LIGHT}
+in vec3 spot; uniform float time; uniform vec3 low, high; out vec2 vAt; out vec3 vColor; ${AIR_LIGHT}
 const vec3 BOX=vec3(${BOX.map((v) => v.toFixed(1)).join()});
 void main(){
   // The same drops all the way through the room. Whatever leaves the box on one side comes back in on the other.
@@ -20,7 +20,7 @@ void main(){
   // A drop never gets thinner than most of a pixel. It gets fainter instead.
   float wide=max(${WIDE},far*.0011); p+=side*position.x*wide+vec3(.03*position.y,position.y*${LONG},0.);
   vAt=position.xy; bool in_=all(greaterThan(p,low)) && all(lessThan(p,high));
-  vec3 l=figureAt-p; vColor=(airAt(p)*1.5+figureColor*.5/(dot(l,l)+1.))*(${WIDE}/wide)*smoothstep(1.5,4.5,far)*smoothstep(22.,14.,far);
+  vColor=airAt(p)*1.5*(${WIDE}/wide)*smoothstep(1.5,4.5,far)*smoothstep(22.,14.,far);
   gl_Position=in_?projectionMatrix*viewMatrix*vec4(p,1.):vec4(0.,0.,2.,1.);
 }`;
 const RAIN = `precision highp float; in vec2 vAt; in vec3 vColor; out vec4 color;
@@ -31,7 +31,7 @@ const EYES = "precision highp float; in vec3 vColor; out vec4 color; void main()
 /** The colours of the two sides, as bright as a light that you can look into. */
 const CYAN = [0.2, 1.5, 1.45], RED = [2.3, 0.26, 0.09];
 
-export async function createStorm({ air, glow, statues }: Place): Promise<Props> {
+export async function createStorm({ air, statues }: Place): Promise<Props> {
   const { near, far } = collateral.size, half = collateral.air.max[0] - 1, group = new Group(), time = { value: 0 };
   const drops = new InstancedBufferGeometry(), quad = new PlaneGeometry(1, 1);
   let seed = 19;
@@ -42,7 +42,7 @@ export async function createStorm({ air, glow, statues }: Place): Promise<Props>
   drops.instanceCount = DROPS;
   const rain = new Mesh(drops, new ShaderMaterial({
     glslVersion: GLSL3, vertexShader: RAIN_VERTEX, fragmentShader: RAIN, transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { ...air, figureAt: glow.figureAt!, figureColor: glow.figureColor!, time, low: { value: new Vector3(-half, -8, far) }, high: { value: new Vector3(half, collateral.air.max[1] - 3, near) } },
+    uniforms: { ...air, time, low: { value: new Vector3(-half, -8, far) }, high: { value: new Vector3(half, collateral.air.max[1] - 3, near) } },
   }));
 
   const shapes = await loadShapes(), lit = new BufferGeometry(), { corners } = cast(statues, shapes, "glow");

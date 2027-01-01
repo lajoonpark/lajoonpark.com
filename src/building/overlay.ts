@@ -1,24 +1,28 @@
 /* The page's own links, laid exactly over what's painted in the building. */
-import { type PerspectiveCamera, Vector3 } from "three";
-import { fontOf, PAINTED } from "../lib/type";
-import { poseAt } from "./camera";
+import { PerspectiveCamera, Vector3 } from "three";
+import { aim, fieldOfView, poseAt } from "./camera";
+import { createMeasure, layOut, type Measure } from "./headline";
 import type { LinkId, P3, SceneDef, Spot } from "./types";
 
 /** How far from the headline's spot its links can still be pressed. The words have broken apart by then. */
 const REACH = 0.06;
-/** How far a painted capital rises above its foot, as a share of the text's size. */
-const CAPITAL = PAINTED.capital;
+/** How far what you can press reaches above and below a line, in ems of its text. */
+const ABOVE = 1.1, BELOW = 0.45;
 
-/** Every link in a scene. `widthOf` gives a text's width in ems. */
-export function spotsIn(def: SceneDef, widthOf: (text: string) => number): Spot[] {
-  const { headline } = def;
-  if (!headline?.names) return [];
-  const { eye, look } = poseAt(def, headline.at, 0), right = new Vector3(...look).sub(new Vector3(...eye)).cross(new Vector3(0, 1, 0)).normalize();
-  return headline.names.flatMap(({ text, at: [x, y, z], tall, link }): Spot[] => {
+/** Every link in a scene, where it's painted in a window of this shape. */
+export function spotsIn({ headline, ...def }: SceneDef, aspect: number, measure: Measure): Spot[] {
+  if (!headline) return [];
+  const camera = new PerspectiveCamera(fieldOfView(aspect), aspect), corner = new Vector3(), { at, wall = 0 } = headline;
+  aim(camera, poseAt({ headline, ...def }, at, 0));
+  /** What's on the wall at a point of the window. */
+  const cast = (x: number, y: number): P3 => {
+    corner.set((x / aspect) * 2 - 1, 1 - y * 2, 0.5).unproject(camera).sub(camera.position);
+    return corner.multiplyScalar((wall - camera.position.z) / corner.z).add(camera.position).toArray();
+  };
+  return layOut(headline, aspect, measure).flatMap(({ link, x, y, size, width }): Spot[] => {
     if (!link) return [];
-    const half = (widthOf(text) * tall) / 2;
-    const corner = (side: number, up: number): P3 => [x + right.x * half * side, y + up * tall * CAPITAL, z + right.z * half * side];
-    return [{ link, corners: [corner(-1, 0), corner(1, 0), corner(1, 1), corner(-1, 1)], from: headline.at - REACH, to: headline.at + REACH }];
+    const top = y - size * ABOVE, bottom = y + size * BELOW;
+    return [{ link, corners: [cast(x, bottom), cast(x + width, bottom), cast(x + width, top), cast(x, top)], from: at - REACH, to: at + REACH }];
   });
 }
 
@@ -63,18 +67,14 @@ export function moveOver(link: HTMLElement, box: NonNullable<ReturnType<typeof f
 }
 
 export function createOverlay(stage: HTMLElement, scenes: SceneDef[]) {
-  const context = document.createElement("canvas").getContext("2d")!, links = new Map<LinkId, HTMLElement>();
+  const measure = createMeasure(), links = new Map<LinkId, HTMLElement>();
   for (const link of document.querySelectorAll<HTMLElement>("[data-spot]")) links.set(link.dataset.spot as LinkId, link);
-  const widthOf = (text: string) => {
-    context.font = fontOf(PAINTED, 100);
-    return context.measureText(text).width / 100;
-  };
-  let all: Spot[][] | undefined, before = "";
+  let all: Spot[][] = [], shape = 0, before = "";
 
   return {
     /** Puts the links of the scene on screen where they are now, and the others out of the way. */
     place(scene: number, progress: number, camera: PerspectiveCamera) {
-      all ??= scenes.map((def) => spotsIn(def, widthOf));
+      if (shape !== camera.aspect) all = scenes.map((def) => spotsIn(def, (shape = camera.aspect), measure));
       const now = new Map(all[scene]!.map((spot) => [spot.link, frame(spot, progress, camera, stage.clientWidth, stage.clientHeight)]));
       const key = [...now].map(([id, box]) => id + (box ? Object.values(box).map((v) => v.toFixed(1)).join() : "")).join();
       if (key === before) return;
@@ -88,10 +88,8 @@ export function createOverlay(stage: HTMLElement, scenes: SceneDef[]) {
 
     /** The place where a link can be pressed. */
     placeOf(link: string | undefined): number | undefined {
-      for (const [i, def] of scenes.entries()) {
-        const spot = spotsIn(def, widthOf).find((s) => s.link === link);
-        if (spot) return i + Math.min(1, (spot.from + spot.to) / 2);
-      }
+      const i = scenes.findIndex(({ headline }) => headline?.text?.flat().some((block) => block.link && block.link === link));
+      return i < 0 ? undefined : i + scenes[i]!.headline!.at;
     },
   };
 }

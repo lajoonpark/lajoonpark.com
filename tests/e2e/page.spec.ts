@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
-import { placeNames } from "../../src/building/headline";
+import { layOut } from "../../src/building/headline";
 import { SCENES } from "../../src/building/scenes";
+import { measure } from "../unit/measure";
 
-/** How much of a picture's width its words take up, at about 0.42 em a letter. */
-function wordsWidth(scene: (typeof SCENES)[number], shape: number) {
-  const ends = placeNames(scene, shape).map(({ text, x, size }) => Math.abs(x / shape - 0.5) + (text.length * 0.21 * size) / shape);
-  return Math.max(scene.headline?.widest ?? 0, ...ends.map((end) => end * 2));
+/** How much of a picture's width its words take up. */
+function wordsWidth({ headline }: (typeof SCENES)[number], shape: number) {
+  if (!headline) return 0;
+  return Math.max(...layOut(headline, shape, measure).map(({ x, width }) => Math.max(Math.abs(x / shape - 0.5), Math.abs((x + width) / shape - 0.5)) * 2));
 }
 
 test.describe("without JavaScript", () => {
@@ -31,7 +32,7 @@ test.describe("without JavaScript", () => {
     const links = await page.locator("a[data-spot], .last a").evaluateAll((all) => all.map((a) => [a.textContent, a.getAttribute("href")]));
     expect(links).toEqual([
       ["sienna.lajoonpark.com", "https://sienna.lajoonpark.com"], ["github.com/lajoonpark/Sienna", "https://github.com/lajoonpark/Sienna"],
-      ["Sienna", "https://sienna.lajoonpark.com"], ["Code", "https://github.com/lajoonpark/Sienna"],
+      ["sienna.lajoonpark.com", "https://sienna.lajoonpark.com"], ["github.com/lajoonpark/Sienna", "https://github.com/lajoonpark/Sienna"],
       ["hello@lajoonpark.com", "mailto:hello@lajoonpark.com"], ["github.com/lajoonpark", "https://github.com/lajoonpark"],
     ]);
   });

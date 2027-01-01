@@ -1,5 +1,4 @@
 import type { Matrix4, Vector2, Vector3 } from "three";
-import type { Body } from "./gait";
 import type { Kit } from "./kit";
 
 export type P3 = readonly [number, number, number];
@@ -37,8 +36,6 @@ export interface Chart {
     `thick` and `bright` are how thick and bright it looks beside the usual ones, and a `bulb` is round. */
 export interface Tube { a: Vector3; b: Vector3; power: number; color?: P3; unseen?: boolean; thick?: number; bright?: number; bulb?: boolean }
 export interface Rail { a: Vector3; b: Vector3; r: number }
-/** Somewhere to walk, measured on floor `g`. */
-export interface WalkPath { g: Gravity; pts: P3[] }
 /** One of the shapes from cast.ts, and where it stands. */
 export interface Statue { shape: string; m: Matrix4 }
 /** The corners of every triangle of every statue, three numbers each, and which way each triangle faces. */
@@ -54,8 +51,8 @@ export interface Building {
 }
 
 /** Everything that decides what a scene looks like from one frame to the next. `at` is where you are in it: below 0 before you've come in, and above 1 after.
-    `body` is the figure, and `boat` the paper boat, both in this scene's own coordinates. */
-export interface Moment { clock: number; at: number; progress: number; body: Body; boat?: Matrix4 }
+    `boat` is the paper boat, in this scene's own coordinates. */
+export interface Moment { clock: number; at: number; progress: number; boat?: Matrix4 }
 
 /** Where the camera is at one point of the scroll. `at` runs from 0 to 1, `roll` is in quarter turns.
     `up` is for the few places where up isn't one of the room's four sides. */
@@ -70,9 +67,8 @@ export interface Way { m: Matrix4; w: number; h: number; kind: "open" | "moon" |
 /** A box of points in the air, where the light tool stores how much light passes through. */
 export interface AirGrid { nx: number; ny: number; nz: number; min: P3; max: P3 }
 
-/** Words painted by the headline's own projector, `tall` metres high where they stand, from the middle of their foot.
-    With a `link`, they can be pressed. */
-export interface Name { text: string; at: P3; tall: number; link?: LinkId }
+/** A few lines of small text under a name. With a `link`, they can be pressed. */
+export interface Block { lines: readonly string[]; link?: LinkId }
 
 /** The links that are part of the building. The page has ordinary ones for them too. */
 export type LinkId = "sienna" | "sienna-code";
@@ -90,9 +86,6 @@ export type SceneId = "hall" | "sienna" | "collateral" | "solan" | "door";
     It can have `rain` falling on it, and `waves` say how rough it is. */
 export interface Water { up: P3; level: number; shine?: number; deep?: number; grooves?: { x: number; z: number; from: number; to: number }; rain?: boolean; waves?: number }
 
-/** The figure's way through one scene, and which of those points it has reached at each moment of the scroll. In between, it's in between.
-    It comes in at the first and leaves at the last. When the next scene's doesn't begin there, it sails. */
-export interface Route extends WalkPath { marks: (readonly [at: number, point: number])[] }
 /** Where the boat is, and how far it has turned to the left of straight ahead, in radians. */
 export interface Mooring { at: number; x: number; z: number; turn: number }
 
@@ -115,12 +108,10 @@ export interface SceneDef {
   damp?: number;
   /** `at` is where the painted words line up. `widest`, `tallest` and `middle` are shares of the window.
       `glow` is how much brighter the paint is than usual, where the room's light doesn't reach it well.
-      `names` are painted too, `tall` metres high, from their middles on the wall. */
-  headline?: { lines: readonly string[]; at: number; widest: number; tallest: number; middle: number; glow?: number; names?: Name[] };
-  route: Route;
+      `text` is what's under the name, row by row, each of one or two blocks next to each other. In a tall window there's only the first block,
+      `clears` ems lower, so that nothing hangs in front of it. `wall` is where the links in it are: the z of the wall at the end. */
+  headline?: { lines: readonly string[]; at: number; widest: number; tallest: number; middle: number; glow?: number; text?: Block[][]; clears?: number; wall?: number };
   boat?: Mooring[];
-  /** A passage that turns as it goes. Down turns with it, so whoever walks in ends up on what was the ceiling. */
-  twist?: Twist;
   /** The only places to stand when someone wants less motion. */
   views: number[];
 }

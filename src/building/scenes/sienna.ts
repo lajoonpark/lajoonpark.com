@@ -12,7 +12,7 @@ const FROM_PIVOT = Math.atan2(BEND[0] - PIVOT[0], PIVOT[2] - BEND[2]);
 const BULB: P3 = [1, 0.64, 0.33], LAST = FAR - PASSAGE.deep + 0.01;
 const { name, lines, note, links } = PROJECTS.sienna;
 
-/** A black pool that's a giant record, under string lights. The figure crosses it on the tonearm. */
+/** A black pool that's a giant record, under string lights. Its tonearm is a bridge. */
 export const sienna: SceneDef = {
   id: "sienna",
   mist: 0.38,
@@ -74,7 +74,7 @@ export const sienna: SceneDef = {
     glimmer(at(m, 0, 9, 0), 2, 10, [1, 0.22, 0.06]);
   },
 
-  // Out of the passage and up, until you see all of the record. Then down along the arm and after the figure.
+  // Out of the passage and up, until you see all of the record. Then down along the arm.
   stops: [
     { at: 0, eye: [0, half(0), NEAR], look: [0, half(0), NEAR - 20], roll: 0 },
     { at: 0.17, eye: [-2.4, -2.6, 31.4], look: [6.4, -5.6, 10], roll: 0 },
@@ -89,19 +89,8 @@ export const sienna: SceneDef = {
   way: passageEnd(FAR, PASSAGE.half - HALF),
 
   headline: {
-    lines: [name], at: 0.38, widest: 0.52, tallest: 0.26, middle: 0.155, glow: 2.6,
-    names: [
-      { text: lines[0], at: [0, 1.7, FAR], tall: 1.9 },
-      { text: lines[1], at: [0, -0.2, FAR], tall: 1.9 },
-      { text: note, at: [0, -1.9, FAR], tall: 1.1 },
-      { text: links[0], at: [-8.8, -4.6, FAR], tall: 1.2, link: "sienna" },
-      { text: links[1], at: [10.4, -4.6, FAR], tall: 1.2, link: "sienna-code" },
-    ],
-  },
-  route: {
-    g: 0,
-    pts: [[0, 0, NEAR], [0, 0, 32], [PIVOT[0], 0, PIVOT[2] + 5], [PIVOT[0], 0, PIVOT[2] + 2.25 + 6 * 0.29], [PIVOT[0], 6 * 0.17, PIVOT[2] + 2.25], PIVOT, BEND, HEAD, [HEAD[0] - 0.7, ARM - 0.1, HEAD[2] - 0.9], [0, 0, -POOL - 1.5], [0, 0, LAST]],
-    marks: [[-0.1, 0], [0.06, 1.2], [0.12, 2.2], [0.17, 4], [0.23, 5.02], [0.38, 5.45], [0.5, 5.75], [0.64, 6.9], [0.77, 9], [0.89, 10]],
+    lines: [name], at: 0.38, widest: 0.56, tallest: 0.28, middle: 0.165, glow: 2.4, clears: 1.8, wall: FAR,
+    text: [[{ lines }, { lines: note }], [{ lines: [links[0]], link: "sienna" }, { lines: [links[1]], link: "sienna-code" }]],
   },
   views: [0.38, 0.77],
 };

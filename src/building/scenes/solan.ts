@@ -14,7 +14,7 @@ export const ABOVE = 2.9;
 const NIGHT: P3 = [0.5, 0.68, 1], EYE = QUAY + PASSAGE.half - HALF;
 const { name, lines, note } = PROJECTS.solan;
 
-/** A dark sea under a moon, which is a round opening in the wall. The figure sails out through it in a paper boat. */
+/** A dark sea under a moon, which is a round opening in the wall. An empty paper boat sails out through it. */
 export const solan: SceneDef = {
   id: "solan",
   mist: 0.8,
@@ -64,12 +64,7 @@ export const solan: SceneDef = {
   pace: { in: 70, out: 70 },
   way: { m: new Matrix4().makeTranslation(0, MOON.up - HALF, MOON.end + 0.01), w: 2 * MOON.r, h: 2 * MOON.r, kind: "moon", opens: [0.54, 0.86] },
 
-  headline: { lines: [name], at: 0.38, widest: 0.42, tallest: 0.24, middle: 0.17, glow: 1.4, names: [{ text: lines[0], at: [0, 9.8, FAR], tall: 1.6 }, { text: lines[1], at: [0, 8.2, FAR], tall: 1.6 }, { text: note, at: [0, 6.8, FAR], tall: 1.15 }] },
-  route: {
-    g: 0,
-    pts: [[0, QUAY, NEAR], [0.4, QUAY, 30], [2.2, QUAY, 22.9], [4, 0.95, 22.1]],
-    marks: [[-0.1, 0], [0, 1], [0.1, 2], [0.18, 3]],
-  },
+  headline: { lines: [name], at: 0.38, widest: 0.54, tallest: 0.28, middle: 0.165, glow: 2.2, text: [[{ lines }, { lines: note }]] },
   boat: [{ at: 0.18, x: 4, z: 20, turn: 0 }, { at: 0.38, x: 4, z: 12, turn: 0.16 }, { at: 0.5, x: 2.4, z: 5, turn: 0.16 }, { at: 0.68, x: 0.5, z: -12, turn: 0.04 }, { at: 0.85, x: 0, z: -32, turn: 0 }],
   views: [0.38, 0.85],
 };

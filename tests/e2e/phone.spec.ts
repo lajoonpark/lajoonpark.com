@@ -34,12 +34,10 @@ test("every scene is there as a tall picture, one right under another, and they 
   expect(asked.size).toBe(5);
 });
 
-test("the last page follows the pictures, with the figure on the name and everything under it", async ({ page }) => {
+test("the last page follows the pictures and has everything", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "Skip to the projects" }).click();
-  const walker = page.locator(".word img");
-  await expect(walker).toBeInViewport({ ratio: 0.9 });
-  await expect.poll(() => walker.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBeGreaterThan(600);
+  await expect(page.locator(".word")).toBeInViewport({ ratio: 1 });
   for (const name of ["Sienna", "Collateral", "Solan"]) await expect(page.locator(".last").getByRole("heading", { name, exact: true })).toBeVisible();
   for (const link of await page.locator(".last a").all()) {
     await link.scrollIntoViewIfNeeded();

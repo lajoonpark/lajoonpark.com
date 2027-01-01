@@ -12,7 +12,7 @@ import { drawPrints, PRINTS, tileOf } from "./print";
 const SHEET = [9.5, 5.2] as const;
 /** Bow and stern, the ends of the keel, the widest place of the rim, the top of the sail and its foot. It sails towards -z. */
 const TIP = 1.55, END = 3.6, KEEL = -0.32, KEEL_END = 1.75, RIM: P3 = [1.3, 1, 0], TOP = 3.5, FOOT = 0.7, FOOT_END = 1.5;
-/** Every fold makes a triangle. The figure stands on the one behind the sail. */
+/** Every fold makes a triangle. */
 export const BOAT: [P3, P3, P3][] = [1, -1].flatMap((s): [P3, P3, P3][] => {
   const rim: P3 = [RIM[0] * s, RIM[1], RIM[2]], out = 0.34 * s;
   return [
@@ -50,11 +50,11 @@ function fold() {
   return geometry;
 }
 
-export async function createLetters({ air, glow, rest }: Place): Promise<Props> {
+export async function createLetters({ air, rest }: Place): Promise<Props> {
   // Only the first of the two rooms has the moon and its letters. In the other one there's just the boat.
   const [print, fibres] = [await drawPrints(rest), await drawFibres(rest)];
   const uniforms = {
-    ...air, figureAt: glow.figureAt!, figureColor: glow.figureColor!, print: { value: print }, fibres: { value: fibres }, time: { value: 0 },
+    ...air, print: { value: print }, fibres: { value: fibres }, time: { value: 0 },
     moon: { value: new Vector3(0, MOON.up + 2 - HALF, MOON.end - 1) }, strong: { value: new Vector3(2.6, 3.3, 4.6) },
   };
   const moonlight = uniforms.strong.value, onBoat = moonlight.clone(), where = new Vector3();

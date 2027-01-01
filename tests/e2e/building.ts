@@ -1,7 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import sharp from "sharp";
 import type {} from "../../src/building/main";
-import { fontOf, PAINTED } from "../../src/lib/type";
+import type { Measure } from "../../src/building/headline";
+import type { SceneDef } from "../../src/building/types";
+import { fontOf, PAINTED, TYPED } from "../../src/lib/type";
 
 /** Opens the page and waits until the hall is drawing. */
 export async function openHall(page: Page, address = "/?debug") {
@@ -71,14 +73,23 @@ export async function contrast(page: Page, clip: { x: number; y: number; width: 
   return (mean(all.slice(-quarter)) + 0.05) / (mean(all.slice(0, quarter)) + 0.05);
 }
 
-/** How wide each line is in the font that's painted on the walls, in ems. A headline's letters sit a little `tighter`. */
-export const widthsOf = (page: Page, texts: readonly string[], tighter = 0) => page.evaluate(async ([list, font, spacing]) => {
-  const context = document.createElement("canvas").getContext("2d")!;
-  context.font = font;
-  context.letterSpacing = spacing;
-  await document.fonts.load(font, "A");
-  return list.map((text) => context.measureText(text).width / 100);
-}, [[...texts], fontOf(PAINTED, 100), `${-100 * tighter}px`] as const);
+/** The same measurements the building makes, in this browser's own fonts, but only for these lines. */
+export const measureIn = async (page: Page, { lines, text = [] }: NonNullable<SceneDef["headline"]>): Promise<Measure> => {
+  const wanted = [...lines.map((line) => [line.toUpperCase(), fontOf(PAINTED, 100)]), ...text.flat().flatMap((block) => block.lines.map((line) => [line, fontOf(TYPED, 100)]))] as [string, string][];
+  const found = await page.evaluate(async (all) => {
+    const context = document.createElement("canvas").getContext("2d")!;
+    return Promise.all(all.map(async ([line, font]) => {
+      await document.fonts.load(font, "A");
+      context.font = font;
+      const { width, actualBoundingBoxLeft: before, actualBoundingBoxRight: after } = context.measureText(line);
+      return { width, before, after };
+    }));
+  }, wanted);
+  return (line, alphabet) => {
+    const { width, before, after } = found[wanted.findIndex(([w]) => w === line)]!;
+    return alphabet === TYPED ? { left: 0, width: width / 100 } : { left: -before / 100, width: (before + after) / 100 };
+  };
+};
 
 /** Scrolls the page to a place. */
 export const scrollToPlace = (page: Page, place: number) =>

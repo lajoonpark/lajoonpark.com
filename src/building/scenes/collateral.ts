@@ -8,7 +8,7 @@ const NEAR = 42, FAR = -42, WIDE = 34, HIGH = 35;
 const SQUARE = 7, OVER = 0.5, SLAB = 0.45;
 /** The middle of a file or a rank, from 0 to 7. */
 const mid = (i: number) => (i - 3.5) * SQUARE;
-/** The figure crosses the board as a bishop does, over the white squares in the middle. */
+/** A bishop's way across the board, over the white squares in the middle. Nothing stands on it. */
 const BISHOP = Array.from({ length: 8 }, (_, k): [number, number] => [k % 2 ? 4 : 3, 7 - k]);
 const LAST = FAR - PASSAGE.deep + 0.01, CYAN: P3 = [0.16, 0.86, 0.84], RED: P3 = [1, 0.13, 0.07], COLD: P3 = [0.7, 0.84, 1];
 /** Who still stands where: file, then rank. */
@@ -36,7 +36,7 @@ export const collateral: SceneDef = {
     shell(WIDE, HIGH, 0.1);
     plate(m, [0, 0, 0], [1, 0, 0], [0, 0, -1], [[-WIDE, -NEAR], [WIDE, -NEAR], [WIDE, -FAR], [-WIDE, -FAR]], MAT.floor, { texel: 0.25, round: false });
 
-    // The board. Its white squares carry the city, which is highest at the sides and gives way to the pieces and the figure.
+    // The board. Its white squares carry the city, which is highest at the sides and gives way to the pieces.
     const taken = new Set([...BISHOP, ...PIECES.map(([, i, j]) => [i, j] as const)].map(String)), top = MAT.step;
     for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) {
       const x = mid(i), z = mid(j), white = (i + j) % 2 === 0, w = (SQUARE + OVER) / 2;
@@ -90,7 +90,7 @@ export const collateral: SceneDef = {
     for (const s of [-1, 1]) glimmer(at(m, s * 7, 19, NEAR - 5), 9, 3, COLD);
   },
 
-  // Out of the passage, up to where you see both sides, and then down the middle of the board after the figure.
+  // Out of the passage, up to where you see both sides, and then down the middle of the board.
   stops: [
     { at: 0, eye: [0, SLAB + PASSAGE.half - HALF, NEAR], look: [0, SLAB + PASSAGE.half - HALF, NEAR - 20], roll: 0 },
     { at: 0.17, eye: [0.2, -3.2, 34.5], look: [0, -3.4, 0], roll: 0 },
@@ -104,11 +104,6 @@ export const collateral: SceneDef = {
   pace: { in: 70, out: 70 },
   way: passageEnd(FAR, SLAB + PASSAGE.half - HALF),
 
-  headline: { lines: [name], at: 0.36, widest: 0.56, tallest: 0.24, middle: 0.17, glow: 1.6, names: [{ text: lines[0], at: [0.4, 2.4, FAR + 1.6], tall: 2.15 }, { text: lines[1], at: [0.4, 0.2, FAR + 1.6], tall: 2.15 }] },
-  route: {
-    g: 0,
-    pts: [[0, SLAB, NEAR], [0, SLAB, mid(7) + 4.5], ...BISHOP.map(([i, j]): P3 => [mid(i) * 0.8, SLAB, mid(j)]), [0, SLAB, mid(0) - 5], [0, SLAB, LAST]],
-    marks: [[-0.1, 0], [0.17, 2.4], [0.36, 4.6], [0.48, 5.8], [0.62, 7.6], [0.76, 10], [0.9, 11]],
-  },
+  headline: { lines: [name], at: 0.36, widest: 0.54, tallest: 0.215, middle: 0.16, glow: 2.2, text: [[{ lines }]] },
   views: [0.36, 0.62],
 };

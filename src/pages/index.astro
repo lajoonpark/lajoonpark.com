@@ -1,5 +1,4 @@
 ---
-import walkers from "../assets/stills/walkers.webp";
 import Still from "../components/Still.astro";
 import Layout from "../layouts/Layout.astro";
 import { LINKS } from "../lib/site";
@@ -24,7 +23,7 @@ const said = (lines: readonly string[]) => lines.join(" ");
       <p class="sr">{said(sienna.lines)}</p>
       <a href={LINKS.sienna} {...outside} data-spot="sienna"><span>{sienna.links[0]}</span></a>
       <a href={LINKS.siennaCode} {...outside} data-spot="sienna-code"><span>{sienna.links[1]}</span></a>
-      <p class="sr">{sienna.note}</p>
+      <p class="sr">{said(sienna.note)}</p>
     </section>
     <section class="scene" data-scene="collateral">
       <Still scene="collateral" alt={WORDS.collateralPicture} />
@@ -35,7 +34,7 @@ const said = (lines: readonly string[]) => lines.join(" ");
       <Still scene="solan" alt={WORDS.solanPicture} />
       <h2 class="sr">{solan.name}</h2>
       <p class="sr">{said(solan.lines)}</p>
-      <p class="sr">{solan.note}</p>
+      <p class="sr">{said(solan.note)}</p>
     </section>
     <section class="scene" data-scene="door">
       <Still scene="door" alt={WORDS.doorPicture} />
@@ -49,16 +48,17 @@ const said = (lines: readonly string[]) => lines.join(" ");
         </div>
         <div class="word">
           <p><span>{WORDS.name}</span></p>
-          <canvas width="1" height="1" role="img" aria-label={WORDS.walkers}></canvas>
-          <img src={walkers.src} width={walkers.width} height={walkers.height} alt={WORDS.walkers} loading="lazy" />
         </div>
         <h2 class="sr">{WORDS.projects}</h2>
         <div class="projects">
           <section>
-            <h3><a href={LINKS.sienna} {...outside}>{sienna.name}</a></h3>
+            <h3>{sienna.name}</h3>
             <p>{said(sienna.lines)}</p>
-            <p><a href={LINKS.siennaCode} {...outside} aria-label={`${sienna.name}, ${WORDS.code}`}>{WORDS.code}</a></p>
-            <p class="note">{sienna.note}</p>
+            <ul>
+              <li><a href={LINKS.sienna} {...outside}>{sienna.links[0]}</a></li>
+              <li><a href={LINKS.siennaCode} {...outside}>{sienna.links[1]}</a></li>
+            </ul>
+            <p class="note">{said(sienna.note)}</p>
           </section>
           <section>
             <h3>{collateral.name}</h3>
@@ -67,7 +67,7 @@ const said = (lines: readonly string[]) => lines.join(" ");
           <section>
             <h3>{solan.name}</h3>
             <p>{said(solan.lines)}</p>
-            <p class="note">{solan.note}</p>
+            <p class="note">{said(solan.note)}</p>
           </section>
         </div>
         <address>

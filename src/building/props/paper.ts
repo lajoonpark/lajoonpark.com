@@ -95,7 +95,7 @@ void main(){
 /** `moon` is where that is, and `strong` how much light it gives. */
 export const PAPER = `precision highp float;
 in vec3 vP, vT, vB, vLight, vToLight; in vec2 vUv, vM; flat in vec4 vTile, vShape; flat in float vFold; out vec4 color;
-uniform sampler2D print, fibres; uniform vec3 moon, strong, figureAt, figureColor;
+uniform sampler2D print, fibres; uniform vec3 moon, strong;
 const vec3 SHEET=vec3(.60,.59,.555);
 float lum(vec3 c){ return dot(c,vec3(.3,.6,.1)); }
 float height(vec2 m){ vec3 f=texture(fibres,m*.62+vShape.z*7.).rgb-.5, f2=texture(fibres,m*1.9+vShape.z*3.).rgb-.5; return f.r*.55+f.g*.8+f2.g*.45+f2.r*.2; }
@@ -111,7 +111,6 @@ void main(){
   // The moon, on this side or through the sheet from the other one, where the fibres show.
   vec3 l=moon-vP; float d2=dot(l,l), facing=dot(n,l/sqrt(d2));
   lit+=strong*(max(facing,0.)+max(-facing,0.)*.34*(1.+H*1.4*near))/(1.+d2*.006);
-  l=figureAt-vP; d2=dot(l,l); lit+=figureColor*(max(dot(n,l/sqrt(d2)),0.)*.8+.2)*.55/(d2+.5)*exp(-d2*.03);
 
   float tone=(1.+(F.r*.5+H*.4*near))*(1.-smoothstep(.05,0.,edge)*.12);
   vec3 base=SHEET*mix(tone,1.1,crease*.5*(.5+F1.g)), ink=texture(print,vTile.xy+vec2(vUv.x,1.-vUv.y)*vTile.zw).rgb;

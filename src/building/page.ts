@@ -1,10 +1,8 @@
 /* The end of the building: an ordinary page, lying in the last opening. It isn't drawn there. The canvas has a hole where the opening is,
    and the real page is under it, turned and scaled the way it would be if it were really in there. When you arrive, it's simply the page. */
 import { Matrix4, type PerspectiveCamera, Vector3 } from "three";
-import { WORDS } from "../lib/words";
 import { fieldOfView, type Pose } from "./camera";
 import type { SceneDef, Way } from "./types";
-import { createWalkers } from "./walkers";
 import { distanceTo, windowOf } from "./ways";
 
 /** How much of the opening the longer side of a window fills. Then you no longer see its edges when you stand in front of it. */
@@ -42,14 +40,14 @@ export function lyingAt({ m, w }: Way, camera: PerspectiveCamera, width: number,
 }
 
 export function createPage(page: HTMLElement) {
-  const root = document.documentElement, canvas = page.querySelector("canvas")!, walkers = createWalkers(canvas, WORDS.name), controls = page.querySelector<HTMLElement>("[data-controls]")!;
-  let before = "", drawn = "";
+  const root = document.documentElement, controls = page.querySelector<HTMLElement>("[data-controls]")!;
+  let before = "";
   const put = (transform: string) => { if (transform !== before) page.style.transform = before = transform; };
   controls.inert = true;
 
   return {
     /** Puts the page where the opening is, seen from here. Gives back whether that's exactly the window, so there's nothing else left to see. */
-    update(def: SceneDef, progress: number, clock: number, camera: PerspectiveCamera, width: number, height: number): boolean {
+    update(def: SceneDef, progress: number, camera: PerspectiveCamera, width: number, height: number): boolean {
       const { way } = def, seen = way.kind === "page" && !!windowOf(way, camera), there = seen && progress >= THERE;
       root.toggleAttribute("data-page", seen);
       if (there !== root.hasAttribute("data-there")) controls.inert = !root.toggleAttribute("data-there");
@@ -60,9 +58,6 @@ export function createPage(page: HTMLElement) {
         return Math.hypot((on[0]! * x! + on[4]! * y! + on[12]!) / far - x!, (on[1]! * x! + on[5]! * y! + on[13]!) / far - y!) < NEAR;
       });
       put(arrived ? "none" : `matrix3d(${on.map((v) => v.toPrecision(9)).join()})`);
-      const now = `${clock} ${canvas.clientWidth} ${devicePixelRatio}`;
-      if (now !== drawn) walkers.draw(clock, canvas.clientWidth);
-      drawn = now;
       return arrived;
     },
   };

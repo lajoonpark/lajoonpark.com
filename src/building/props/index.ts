@@ -5,9 +5,8 @@ import type { Moment, SceneId, Statue } from "../types";
 import { createBoat, createLetters } from "./letters";
 import { createStorm } from "./storm";
 
-/** What a prop can use to fit in. `air` is everything that AIR_LIGHT reads, so a prop can take its light from the room.
-    `glow` is where the figure is and how it shines. */
-export interface Place { air: Record<string, IUniform>; glow: Record<string, IUniform>; statues: Statue[]; rest: Rest }
+/** What a prop can use to fit in. `air` is everything that AIR_LIGHT reads, so a prop can take its light from the room. */
+export interface Place { air: Record<string, IUniform>; statues: Statue[]; rest: Rest }
 
 export interface Props {
   group: Object3D;

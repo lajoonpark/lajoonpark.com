@@ -1,65 +1,62 @@
 import { describe, expect, it } from "vitest";
-import { fitHeadline, placeNames } from "../../src/building/headline";
+import { fitHeadline, layOut } from "../../src/building/headline";
 import { SCENES } from "../../src/building/scenes";
 import { collateral } from "../../src/building/scenes/collateral";
 import { hall } from "../../src/building/scenes/hall";
 import { sienna } from "../../src/building/scenes/sienna";
 import { solan } from "../../src/building/scenes/solan";
+import { PAINTED, TYPED } from "../../src/lib/type";
+import { measure } from "./measure";
 
-/** How wide everything that's painted is in Big Shoulders Display 900, in ems. Measured in Chromium. */
-const WIDE: Record<string, number> = {
-  Lajoon: 2.574, Park: 1.748, Sienna: 2.647, Collateral: 3.736, Solan: 2.144,
-  "YouTube Music, inside a": 9.322, "hand-painted 3D record shop.": 11.803, "Unofficial, not affiliated with YouTube or Google.": 19.03,
-  "sienna.lajoonpark.com": 8.981, "github.com/lajoonpark/Sienna": 12.149,
-  "Chess where the board is a city": 12.386, "and the pieces are giant robots.": 12.568,
-  "Email on your iPhone, as letters": 12.386, "over a painted sea.": 7.495, "Coming to the App Store": 9.565,
-};
-const widthOf = (text: string) => { expect(WIDE, "measure this one too").toHaveProperty([text]); return WIDE[text]!; };
-/** How far capitals reach above a line, and tails below it, in ems. */
-const ABOVE = 0.8, BELOW = 0.21;
-const PAINTED = SCENES.filter(({ headline }) => headline?.names);
+const ROOMS = SCENES.filter(({ headline }) => headline?.text);
 
 describe("the hall's headline", () => {
-  const lines = hall.headline!.lines.map(widthOf);
-  it.each([1, 1.6, 16 / 9, 2.37])("fits a window %f times as wide as it is tall", (aspect) => {
-    const { size, baselines } = fitHeadline(lines, aspect, hall.headline!);
-    expect((size * lines[0]!) / aspect).toBeLessThanOrEqual(0.8601);
-    const top = baselines[0]! - size * ABOVE, bottom = baselines[1]! + size * BELOW;
-    expect(top).toBeGreaterThan(0.06);
-    expect(bottom).toBeLessThan(0.94);
+  it.each([0.75, 1, 1.6, 16 / 9, 2.37])("fits a window %f times as wide as it is tall, and both lines start at the same place", (aspect) => {
+    const [first, second] = layOut(hall.headline!, aspect, measure);
+    expect(first!.width / aspect).toBeLessThanOrEqual(0.9001);
+    expect(first!.y - first!.size * PAINTED.capital).toBeGreaterThan(0.06);
+    expect(second!.y).toBeLessThan(0.94);
+    const starts = [first!, second!].map(({ text, x, size }) => x + measure(text, PAINTED).left * size);
+    expect(starts[0]).toBeCloseTo(starts[1]!);
+    expect(starts[0]! + first!.width / 2).toBeCloseTo(aspect / 2);
   });
 
-  it("still fits when a wider font stands in", () => {
-    expect((fitHeadline([5, 3.4], 1.6, hall.headline!).size * 5) / 1.6).toBeLessThanOrEqual(0.8601);
-  });
-
-  it("has no small lines under it", () => expect(placeNames(hall, 1.6)).toEqual([]));
+  it("still fits when a wider font stands in", () => expect((fitHeadline([5, 3.4], 1.6, hall.headline!).size * 5) / 1.6).toBeLessThanOrEqual(0.8601));
 });
 
-it("every project has its own room, with its name on the wall", () => expect(PAINTED).toEqual([sienna, collateral, solan]));
+it("every project has its own room, with its name on the wall", () => expect(ROOMS).toEqual([sienna, collateral, solan]));
 
-describe.each(PAINTED.flatMap((scene) => [1.25, 1.6, 16 / 9, 2.37].map((aspect) => [scene.id, aspect, scene] as const)))("the words in the %s, in a window %f times as wide as it is tall", (_, aspect, scene) => {
-  const headline = scene.headline!, { size, baselines } = fitHeadline(headline.lines.map(widthOf), aspect, headline);
-  const boxes = placeNames(scene, aspect).map(({ text, x, y, size: tall }) => ({ text, left: x - (widthOf(text) * tall) / 2, right: x + (widthOf(text) * tall) / 2, top: y - tall * ABOVE, bottom: y + tall * BELOW }));
+describe.each(ROOMS.flatMap((scene) => [0.75, 1, 1.25, 1.6, 16 / 9, 2.37].map((aspect) => [scene.id, aspect, scene] as const)))("the words in the %s, in a window %f times as wide as it is tall", (_, aspect, { headline }) => {
+  const [name, ...text] = layOut(headline!, aspect, measure), left = name!.x + measure(name!.text, PAINTED).left * name!.size;
+  const boxes = text.map(({ text, x, y, size, width }) => ({ text, left: x, right: x + width, top: y - size * TYPED.capital, bottom: y + size * 0.22 }));
 
-  it("are all in the window, and the small ones are below the name", () => {
-    expect(baselines[0]! - size * ABOVE).toBeGreaterThan(0.01);
-    for (const { text, left, right, top, bottom } of boxes) {
-      expect(left, text).toBeGreaterThan(0.01);
-      expect(right, text).toBeLessThan(aspect - 0.01);
-      expect(top, text).toBeGreaterThan(baselines.at(-1)!);
-      expect(bottom, text).toBeLessThan(0.95);
+  it("has the name in capitals, painted, and everything else typed in one size", () => {
+    expect(name!.text).toBe(headline!.lines[0]!.toUpperCase());
+    expect(name!.alphabet).toBe(PAINTED);
+    expect(new Set(text.map(({ alphabet, size }) => `${alphabet.family} ${size}`)).size).toBe(1);
+    expect(text[0]!.size).toBeGreaterThan(0.0145);
+  });
+
+  it("are all in the window, below the name and no wider than it", () => {
+    expect(name!.y - name!.size * PAINTED.capital).toBeGreaterThan(0.03);
+    expect(boxes[0]!.left).toBeCloseTo(left);
+    for (const box of boxes) {
+      expect(box.left, box.text).toBeGreaterThan(left - 1e-6);
+      expect(box.right, box.text).toBeLessThan(left + name!.width + 1e-6);
+      expect(box.top, box.text).toBeGreaterThan(name!.y + 0.01);
+      expect(box.bottom, box.text).toBeLessThan(0.42);
     }
   });
 
   it("don't touch each other", () => {
-    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(a.right < b.left || b.right < a.left || a.bottom < b.top + 0.006 || b.bottom < a.top + 0.006, `${a.text} / ${b.text}`).toBe(true)));
+    boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) => expect(a.right + 0.01 < b.left || b.right + 0.01 < a.left || a.bottom < b.top || b.bottom < a.top, `${a.text} / ${b.text}`).toBe(true)));
   });
 });
 
-it("a window that's taller than it is wide has bigger words, as long as they fit", () => {
+it("a window that's taller than it is wide has bigger words, as long as they fit, and only the description", () => {
   const share = (aspect: number, widest: number) => (fitHeadline([5], aspect, { widest, tallest: 9, middle: 0.3 }).size * 5) / aspect;
   expect(share(1, 0.42)).toBeCloseTo(0.42);
   expect(share(0.75, 0.42)).toBeCloseTo(0.56);
   expect(share(0.75, 0.86)).toBeCloseTo(0.9);
+  expect(layOut(sienna.headline!, 0.75, measure).slice(1).map(({ text }) => text)).toEqual(sienna.headline!.text![0]![0]!.lines);
 });

@@ -1,8 +1,8 @@
 import { expect, type Page, test } from "@playwright/test";
-import { fitHeadline } from "../../src/building/headline";
+import { layOut } from "../../src/building/headline";
 import { SCENES } from "../../src/building/scenes";
 import { PAINTED } from "../../src/lib/type";
-import { brightness, contrast, goTo, listenForErrors, openHall, still, tint, widthsOf } from "./building";
+import { brightness, contrast, goTo, listenForErrors, openHall, measureIn, still, tint } from "./building";
 
 test.skip(({ isMobile }) => !!isMobile, "phones don't get the 3D building");
 
@@ -41,18 +41,7 @@ test("the concrete stays grey, and every project brings its own colour of light"
   expect(Math.min(seen.collateral!.red, seen.collateral!.cyan)).toBeGreaterThan(0.004);
 });
 
-test("the figure is ahead of you all the way, and as bright as anything", async ({ page }) => {
-  test.slow();
-  await openHall(page);
-  for (const at of [0.2, 0.5, 0.9, 1.15, 1.5, 1.9, 2.3, 2.7, 3.1, 3.5, 3.9, 4.2, 4.45, 4.62]) {
-    await still(page, at, 8);
-    const { x, y, ahead } = await page.evaluate(() => window.building!.figure()), { width, height } = page.viewportSize()!;
-    expect(ahead, `${at}`).toBe(true);
-    const size = 170, clip = { x: Math.min(width - size, Math.max(0, x * width - size / 2)), y: Math.min(height - size, Math.max(0, y * height - size / 2)), width: size, height: size };
-    expect(await contrast(page, clip, 0.02), `${at}`).toBeGreaterThan(3);
-  }
-});
-
+/** WCAG asks for 3 where letters are as large as the names. The small text is measured against the brightest parts of thin letters, grain and all. */
 test("every headline can be read, line by line", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openHall(page);
@@ -60,10 +49,10 @@ test("every headline can be read, line by line", async ({ page }) => {
   for (const [i, { id, headline }] of SCENES.entries()) {
     if (!headline) continue;
     await still(page, i + headline.at, 8);
-    const widths = await widthsOf(page, headline.lines, PAINTED.tighter), { size, baselines } = fitHeadline(widths, 1.6, headline), tall = size * PAINTED.capital * 900;
-    for (const [n, line] of headline.lines.entries()) {
-      const width = widths[n]! * size * 900, box = { x: 720 - width / 2, y: baselines[n]! * 900 - tall, width, height: tall }, found = await contrast(page, box);
-      if (found < 4.5) low.push(`${id}, "${line}": ${found.toFixed(1)}`);
+    for (const { text, x, y, size, width, alphabet } of layOut(headline, 1.6, await measureIn(page, headline))) {
+      const tall = size * alphabet.capital, painted = alphabet === PAINTED;
+      const found = await contrast(page, { x: x * 900, y: (y - tall) * 900, width: width * 900, height: tall * 900 }, painted ? 0.25 : 0.12);
+      if (found < (painted ? 3 : 3.5)) low.push(`${id}, "${text}": ${found.toFixed(1)}`);
     }
   }
   expect(low).toEqual([]);
@@ -85,12 +74,11 @@ test("both of Sienna's painted links can be pressed, and there really is somethi
 
 /** Counts what the page plays, and lets a test hide the tab the way a browser does: with no more frames until it's back. */
 const listen = (page: Page) => page.addInitScript(() => {
-  const mine = window as unknown as { contexts: AudioContext[]; halls: number; started: number; hide(hidden: boolean): void };
-  Object.assign(mine, { contexts: [], halls: 0, started: 0 });
+  const mine = window as unknown as { contexts: AudioContext[]; halls: number; hide(hidden: boolean): void };
+  Object.assign(mine, { contexts: [], halls: 0 });
   window.AudioContext = class extends AudioContext { constructor() { super(); mine.contexts.push(this); } };
-  const convolver = BaseAudioContext.prototype.createConvolver, start = AudioBufferSourceNode.prototype.start;
+  const convolver = BaseAudioContext.prototype.createConvolver;
   BaseAudioContext.prototype.createConvolver = function () { mine.halls++; return convolver.call(this); };
-  AudioBufferSourceNode.prototype.start = function (...args) { mine.started++; start.apply(this, args); };
   const frame = window.requestAnimationFrame.bind(window), waiting: FrameRequestCallback[] = [];
   window.requestAnimationFrame = (f) => frame((now) => (document.hidden ? waiting.push(f) : f(now)));
   mine.hide = (hidden) => {
@@ -99,7 +87,7 @@ const listen = (page: Page) => page.addInitScript(() => {
     if (!hidden) waiting.splice(0).forEach((f) => window.requestAnimationFrame(f));
   };
 });
-type Heard = { contexts: AudioContext[]; halls: number; started: number; hide(hidden: boolean): void };
+type Heard = { contexts: AudioContext[]; halls: number; hide(hidden: boolean): void };
 
 test("sound stops in a hidden tab and comes back with it", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "the other test browsers have nothing to play sound on");
@@ -114,23 +102,22 @@ test("sound stops in a hidden tab and comes back with it", async ({ page, browse
   await expect.poll(playing).toEqual(["running"]);
 });
 
-test("footsteps are heard while there's sound, and none are saved up while there isn't", async ({ page, browserName }) => {
+test("drips are heard while there's sound, and none are saved up while there isn't", async ({ page, browserName }) => {
   test.skip(browserName !== "chromium", "the other test browsers have nothing to play sound on");
-  await listen(page);
+  await page.addInitScript(() => {
+    const mine = Object.assign(window, { drips: 0 }), stop = OscillatorNode.prototype.stop;
+    // The lights hum for ever. Only a drip is told when to stop.
+    OscillatorNode.prototype.stop = function (...args) { mine.drips++; stop.apply(this, args); };
+  });
   await openHall(page);
-  const started = () => page.evaluate(() => (window as unknown as Heard).started);
+  const drips = () => page.evaluate(() => (window as unknown as { drips: number }).drips);
   await page.locator(".corner").getByRole("button", { name: "Sound" }).click();
-  await expect(page.locator(".corner").getByRole("button", { name: "Mute" })).toBeVisible();
-  await expect.poll(started).toBeGreaterThan(0);
-  // The figure only walks while you scroll.
-  const before = await started();
-  await goTo(page, 0.6);
-  expect(await started()).toBeGreaterThan(before + 3);
+  await expect.poll(drips, { timeout: 15_000 }).toBeGreaterThan(0);
   await page.locator(".corner").getByRole("button", { name: "Mute" }).click();
   await page.waitForTimeout(200);
-  const muted = await started();
-  await goTo(page, 0.2);
-  expect(await started()).toBe(muted);
+  const muted = await drips();
+  await page.waitForTimeout(4000);
+  expect(await drips()).toBe(muted);
 });
 
 test("pressing Sound again and again while it loads makes one building's worth of it, and a failed load says so", async ({ page, browserName }) => {

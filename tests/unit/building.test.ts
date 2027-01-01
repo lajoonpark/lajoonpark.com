@@ -1,11 +1,11 @@
 import { readFileSync } from "node:fs";
-import { Line3, Plane, Ray, Triangle, Vector3 } from "three";
+import { PerspectiveCamera, Plane, Ray, Triangle, Vector3 } from "three";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type Atlas, facetAt, lightKey, packAtlas, toGeometry } from "../../src/building/atlas";
-import { pathAt } from "../../src/building/camera";
+import { aim, pathAt, poseAt } from "../../src/building/camera";
 import { gunzipSync } from "node:zlib";
 import { readShapes, SHAPES } from "../../src/building/cast";
-import { build, gravity } from "../../src/building/kit";
+import { build } from "../../src/building/kit";
 import { SCENES } from "../../src/building/scenes";
 import { hall } from "../../src/building/scenes/hall";
 import type { Building, SceneDef } from "../../src/building/types";
@@ -20,17 +20,6 @@ function trianglesOf(building: Building, atlas = packAtlas(building)) {
     const [a, b, c] = [0, 1, 2].map((k) => index.getX(t * 3 + k)) as [number, number, number];
     return { corners: [read("position", a), read("position", b), read("position", c)] as [Vector3, Vector3, Vector3], normal: read("normal", a) };
   });
-}
-
-const matsOf = new WeakMap<Building, number[]>();
-/** What a triangle is made of. */
-function matOf(building: Building, atlas: Atlas, triangle: number) {
-  let mats = matsOf.get(building);
-  if (!mats) {
-    const geometry = toGeometry(building, atlas), index = geometry.index!;
-    matsOf.set(building, (mats = Array.from({ length: index.count / 3 }, (_, t) => geometry.attributes.mat!.getX(index.getX(t * 3)))));
-  }
-  return mats[triangle]!;
 }
 
 /** The closest the camera comes to any of `places`, from the start of its path to the end. */
@@ -111,28 +100,21 @@ describe.each(SCENES)("$id", (scene) => {
     expect(least.distance, `closest at ${least.at}`).toBeGreaterThan(0.35);
   });
 
-  it("the figure's way goes through no wall, rail or light, and there's always something under it", () => {
-    // Only the ends of passages can be walked into, and the wall behind you, where there's an opening that you'd have to turn round to see.
-    const { route } = scene, m = gravity(route.g), down = new Vector3(0, -1, 0).transformDirection(m), behind = ({ corners }: (typeof triangles)[number]) => corners.every(({ z }) => Math.abs(z - scene.size.near) < 0.01);
-    const solid = triangles.filter((t, i) => ![5, 6, 7].includes(matOf(building, atlas, i)) && !behind(t)), hit = new Vector3(), found: string[] = [];
-    const rods = [...building.rails, ...building.tubes.filter((t) => !t.unseen)].map(({ a, b }) => new Line3(a, b));
-    // The passage at the end of the last room turns, and the figure with it.
-    const pts = scene.twist ? route.pts.filter(([, , z]) => z >= scene.twist!.from) : route.pts;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const at = (up: number, part: number) => new Vector3(...pts[i]!).lerp(new Vector3(...pts[i + 1]!), part).add(new Vector3(0, up, 0)).applyMatrix4(m);
-      for (const up of [0.7, 1.4, 2]) {
-        const a = at(up, 0), b = at(up, 1), length = a.distanceTo(b), ray = new Ray(a, b.clone().sub(a).normalize());
-        if (length < 0.01) continue;
-        if (solid.some(({ corners }) => ray.intersectTriangle(...corners, false, hit) && hit.distanceTo(a) < length)) found.push(`part ${i}, ${up} m up: a wall`);
-        if (rods.some((rod) => new Line3(a, b).distanceSqToLine3(rod) < 0.2 ** 2)) found.push(`part ${i}, ${up} m up: a rail or a light`);
-      }
-      // Straight down, off the boat's edge.
-      if (Math.hypot(pts[i + 1]![0] - pts[i]![0], pts[i + 1]![2] - pts[i]![2]) < 0.01) continue;
-      for (let part = 0.05; part < 1; part += 0.1) {
-        const from = at(0.6, part), ray = new Ray(from, down), high = Math.min(...solid.map(({ corners }) => (ray.intersectTriangle(...corners, false, hit) ? hit.distanceTo(from) : Infinity)));
-        // The boat is where it steps on or off, and a stair is up to a step away from its slope.
-        const [x, , z] = new Vector3(...pts[i]!).lerp(new Vector3(...pts[i + 1]!), part).toArray(), water = !!scene.boat && pts.some(([px, y, pz]) => y === 0.95 && Math.hypot(px - x, pz - z) < 1.5);
-        if (!water && Math.abs(high - 0.6) > 0.35) found.push(`part ${i}, ${part.toFixed(2)} along: ${(high - 0.6).toFixed(2)} m over the ground`);
+  it("every surface you can see along the way faces you", { timeout: 30_000 }, () => {
+    const camera = new PerspectiveCamera(70, 1.8), hit = new Vector3(), found: string[] = [];
+    // The robots come last. They're open in places, where one part goes into another.
+    const robots = triangles.length - (building.facets?.normals.length ?? 0) / 3;
+    // At both ends you're in the opening itself.
+    for (let i = 1; i < 12; i++) {
+      aim(camera, poseAt(scene, i / 12, 0));
+      for (let x = -0.95; x < 1; x += 0.27) for (let y = -0.95; y < 1; y += 0.27) {
+        const ray = new Ray(camera.position, new Vector3(x, y, 0.5).unproject(camera).sub(camera.position).normalize());
+        let least = Infinity, faces = true;
+        for (const [t, { corners, normal }] of triangles.entries()) if (ray.intersectTriangle(...corners, false, hit)) {
+          const far = hit.distanceTo(ray.origin);
+          if (far < least - 1e-4) [least, faces] = [far, t >= robots || normal.dot(ray.direction) < 1e-3];
+        }
+        if (!faces) found.push(`${(i / 12).toFixed(2)}: ${x.toFixed(2)}, ${y.toFixed(2)}, ${least.toFixed(1)} m`);
       }
     }
     expect(found).toEqual([]);

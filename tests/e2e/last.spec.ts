@@ -10,8 +10,9 @@ const word = (page: Page) => page.locator(".word");
 /** Goes to the end, and waits until the page there is exactly the window. */
 async function toEnd(page: Page) {
   await scrollToPlace(page, END);
+  // In this order: before you've seen the page at all, it isn't moved either.
+  await expect(page.locator("html")).toHaveAttribute("data-there", "", { timeout: 20_000 });
   await expect(page.locator(".last")).toHaveCSS("transform", "none", { timeout: 20_000 });
-  await expect(page.locator("html")).toHaveAttribute("data-there", "");
 }
 /** Where the word starts and ends in the window. */
 const lying = (page: Page) => page.evaluate(() => {
@@ -19,11 +20,6 @@ const lying = (page: Page) => page.evaluate(() => {
   const a = mark("start"), b = mark("end");
   return { width: Math.hypot(b.x - a.x, b.y - a.y), turned: Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI) };
 });
-/** The part of the window above the word, where the figure is. */
-const above = async (page: Page) => {
-  const { x, y, width } = (await word(page).boundingBox())!;
-  return page.screenshot({ clip: { x, y: y - 70, width, height: 60 } });
-};
 
 test("you see the page far away through the last opening, and it turns upright and fills the window as you come closer", async ({ page }) => {
   test.slow();
@@ -73,7 +69,7 @@ test("at the end it's an ordinary page: every link is under the pointer, the wor
   await openHall(page);
   const links = page.locator(".last a");
   await toEnd(page);
-  await expect(links).toHaveText(["Sienna", "Code", "hello@lajoonpark.com", "github.com/lajoonpark"]);
+  await expect(links).toHaveText(["sienna.lajoonpark.com", "github.com/lajoonpark/Sienna", "hello@lajoonpark.com", "github.com/lajoonpark"]);
   for (const link of await links.all()) {
     await link.click({ trial: true });
     const box = (await link.boundingBox())!;
@@ -83,7 +79,7 @@ test("at the end it's an ordinary page: every link is under the pointer, the wor
     expect(await contrast(page, box, 0.04)).toBeGreaterThan(10);
   }
   // Everything is in the window at once, and the name is nearly as wide as that.
-  for (const text of ["Collateral", "Solan", "Coming to the App Store", "Unofficial, not affiliated with YouTube or Google."]) await expect(page.locator(".last").getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
+  for (const text of ["Sienna", "Collateral", "Solan", "Coming to the App Store", "Unofficial, not affiliated with YouTube or Google."]) await expect(page.locator(".last").getByText(text, { exact: true })).toBeInViewport({ ratio: 1 });
   for (const mine of [".bar", ".corner"]) await expect(page.locator(mine)).toBeHidden();
   expect((await word(page).boundingBox())!.width).toBeGreaterThan(1280 * 0.7);
   // Going back, the building is there again.
@@ -94,20 +90,11 @@ test("at the end it's an ordinary page: every link is under the pointer, the wor
   expect(errors).toEqual([]);
 });
 
-test("the figure walks over the name until you pause it, and both Pause buttons agree", async ({ page }) => {
+test("both Pause buttons agree", async ({ page }) => {
   await openHall(page);
   await toEnd(page);
-  const first = await above(page);
-  const { data } = await sharp(first).greyscale().raw().toBuffer({ resolveWithObject: true });
-  expect(data.filter((v) => v < 90).length).toBeGreaterThan(80);
-  await page.waitForTimeout(400);
-  expect((await above(page)).equals(first)).toBe(false);
   await page.locator(".last [data-pause]").click();
   await expect(page.locator("[data-pause]")).toHaveText(["Play motion", "Play motion"]);
-  await page.waitForTimeout(200);
-  const stopped = await above(page);
-  await page.waitForTimeout(500);
-  expect((await above(page)).equals(stopped)).toBe(true);
 });
 
 test("once the page covers the building, the building is no longer drawn", async ({ page }) => {
@@ -136,13 +123,13 @@ test("the keyboard brings the page to you, with a ring around the link", async (
   await page.locator("[data-spot=sienna-code]").focus();
   // Browsers only show a ring for a link that was reached with the keyboard.
   await page.keyboard.press(browserName === "webkit" ? "Alt+Tab" : "Tab");
-  const first = page.locator(".last").getByRole("link", { name: "Sienna", exact: true });
+  const first = page.locator(".last").getByRole("link", { name: "sienna.lajoonpark.com", exact: true });
   await expect(first).toBeFocused();
   await expect(page.locator("html")).toHaveAttribute("data-there", "", { timeout: 20_000 });
   expect(await first.evaluate((e) => getComputedStyle(e).outlineStyle)).toBe("solid");
 });
 
-test("with less motion, the page is simply there, and the figure stands still", async ({ page }) => {
+test("with less motion, the page is simply there", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openHall(page);
   await toEnd(page);
@@ -159,6 +146,8 @@ test("a reload at the end comes back to the page, and so does a window of anothe
   await page.setViewportSize({ width: 1000, height: 800 });
   await expect.poll(() => word(page).evaluate((e) => Math.round(e.getBoundingClientRect().right + document.querySelector(".last")!.getBoundingClientRect().left))).toBeLessThan(1000);
   await expect(page.locator(".last")).toHaveCSS("transform", "none");
+  // Safari saves where you are a moment later. Before that, it goes back to where the end was in the old window.
+  await page.waitForTimeout(2000);
   await page.reload();
   await waitForHall(page);
   await expect(page.locator(".last")).toHaveCSS("transform", "none", { timeout: 20_000 });

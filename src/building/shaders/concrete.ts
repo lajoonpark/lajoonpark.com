@@ -15,7 +15,7 @@ void main(){
 export const CONCRETE = `precision highp float; precision highp sampler3D;
 in vec3 vP, vN, vT; in vec2 vL; in vec4 vS, vR; flat in int vM, vE; out vec4 color;
 uniform sampler2D lightMap, dirMap, surface, bumps, mirror;
-uniform vec3 glowColor, figureAt, figureColor, figureFoot;
+uniform vec3 glowColor;
 uniform vec4 floorUp;            // which way is up now, and where that floor is
 uniform float wet, flood, deep, gloss, time;  // flood is 1 where water covers the whole floor, deep how black it is, and gloss how much of a mirror from above
 #ifdef GROOVES
@@ -74,15 +74,11 @@ void main(){
   vec3 stored=texture(lightMap,vL).rgb, E=stored*stored*stored*${LIGHT_MAX.toFixed(1)}, D=(texture(dirMap,vL).rgb-.5)*2.;
   E*=clamp((1.+1.6*dot(n,D))/max(.25,1.+1.6*dot(N,D)),.05,2.2);
 
-  // the figure's glow, and the shadow under its feet
-  vec3 l=figureAt-vP, f=vP-figureFoot; float d2=dot(l,l), contact=1.-.6*exp(-dot(f,f)*9.);
-  if(d2<60.){ float w=1.-d2/60.; E+=figureColor*max(dot(n,l)*inversesqrt(d2)*.85+.15,0.)*w*w/(d2+.6)*2.2; }
-
   // the headline, worn away where the concrete is rough, and just bright enough to read in the dark
   vec3 inkGlow=vec3(.075,.077,.073)*INK_GLOW;
   float ink=paintAt(vP,N)*mix(1.,smoothstep(.30,.52,s2.g*.55+s1.r*.5),.55);
   stone=mix(stone,vec3(.80,.80,.77),ink);
-  vec3 c=stone*E*contact/3.14159+ink*inkGlow;
+  vec3 c=stone*E/3.14159+ink*inkGlow;
 
   // water lying on whichever side is the floor right now. Only what's level is under it, not a slope that passes through its height.
   if(floor_ && wet>0.){

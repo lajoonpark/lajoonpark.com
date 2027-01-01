@@ -1,4 +1,4 @@
-/* Everything that belongs to one scene: its shape, its light, the figure in it and its painted words. */
+/* Everything that belongs to one scene: its shape, its light and its painted words. */
 import {
   type BufferGeometry, CanvasTexture, CylinderGeometry, DataTexture, DepthTexture, GLSL3, InstancedBufferAttribute, InstancedMesh, type IUniform, Matrix4, Mesh, MeshBasicMaterial, NoColorSpace, Object3D, PerspectiveCamera, PlaneGeometry,
   Scene, ShaderMaterial, SphereGeometry, type Texture, UnsignedIntType, Vector2, Vector3, Vector4, type WebGLRenderer, WebGLRenderTarget,
@@ -6,8 +6,6 @@ import {
 import { packAtlas, toGeometry } from "./atlas";
 import { aim, fieldOfView, poseAt } from "./camera";
 import { loadShapes } from "./cast";
-import { CHARACTER_FONT, createFigure } from "./figures";
-import { loadFont } from "./font";
 import { fullScreen, type Painter } from "./fullScreen";
 import { drawHeadline } from "./headline";
 import { build } from "./kit";
@@ -34,9 +32,6 @@ export interface Inside {
 
 export type Room = Awaited<ReturnType<typeof createRoom>>;
 
-/** While you come up to a page at the end, the figure in front of you comes apart: from here to here. */
-const APART = [0.9, 0.98] as const;
-
 const uniform = <T>(value: T) => ({ value });
 /** No words at all. */
 const blank = () => { const map = new DataTexture(new Uint8Array(4), 1, 1); map.needsUpdate = true; return map; };
@@ -57,27 +52,25 @@ function cylinders(shape: CylinderGeometry | SphereGeometry, material: ShaderMat
 /** Resolves once the scene's light is loaded and its shaders are ready, so its first frame is a smooth one.
     Another scene may be on screen meanwhile, so it rests between pieces of work. */
 export async function createRoom(def: SceneDef, { renderer, painter, camera, surface, bumps, density }: Shared, rest: Rest) {
-  const loading = Promise.all([loadLight(def), loadFont(CHARACTER_FONT)]);
+  const loading = loadLight(def);
   let building = build(def);
   if (building.statues.length) building = build(def, await loadShapes());
   await rest();
   const atlas = packAtlas(building);
   await rest();
   const geometry = toGeometry(building, atlas);
-  const [light] = await loading;
+  const light = await loading;
   await rest();
 
   const { water } = def, defines: Record<string, number | string> = {
     INK_GLOW: (def.headline?.glow ?? 1).toFixed(2), RIPPLE: (def.water || def.damp ? 1.6 : 1).toFixed(2), ...(water?.grooves && { GROOVES: 1 }), ...(water?.rain && { RAIN: 1 }), ...(water?.waves && { WAVES: water.waves.toFixed(3) }),
   };
   const air: Record<string, IUniform> = { air: uniform(light.air), airMin: uniform(new Vector3(...def.air.min)), airMax: uniform(new Vector3(...def.air.max)) };
-  const colors = { glowColor: uniform(new Vector3(...GLOW_COLOR)) }, figure = createFigure(def.twist);
-  await rest();
-  const glow = { figureAt: uniform(figure.light.at), figureColor: uniform(figure.light.color), figureFoot: uniform(figure.light.foot) };
+  const colors = { glowColor: uniform(new Vector3(...GLOW_COLOR)) };
 
   const paint = { paintMap: uniform<Texture | null>(blank()), paintDepth: uniform<DepthTexture | null>(null), paintView: uniform(new Matrix4()), paintBack: uniform(new Matrix4()), paintEye: uniform(new Vector3()) };
   const stone = {
-    ...colors, ...glow, ...paint,
+    ...colors, ...paint,
     lightMap: uniform(light.light), dirMap: uniform(light.dir), surface: uniform(surface), bumps: uniform(bumps),
     mirror: uniform<Texture>(surface), mirrorView: uniform(new Matrix4()), floorUp: uniform(new Vector4()), wet: uniform(0), flood: uniform(water ? 1 : def.damp ?? 0), deep: uniform(water?.deep ?? 0.4), gloss: uniform(water?.shine ?? 0.02), time: uniform(0),
     ...(water?.grooves && { grooves: uniform(new Vector4(water.grooves.x, water.grooves.z, water.grooves.from, water.grooves.to)) }),
@@ -98,8 +91,7 @@ export async function createRoom(def: SceneDef, { renderer, painter, camera, sur
     mesh.frustumCulled = false;
     scene.add(mesh);
   }
-  scene.add(figure.group);
-  const props = await createProps(def.id, { air, glow, rest, statues: building.statues });
+  const props = await createProps(def.id, { air, rest, statues: building.statues });
   if (props) scene.add(props.group);
 
   /** The opening at the end, where the renderer puts what's beyond it. */
@@ -111,7 +103,7 @@ export async function createRoom(def: SceneDef, { renderer, painter, camera, sur
   way.matrix.copy(def.way.m);
   scene.add(way);
 
-  const haze = fullScreen(HAZE, { ...air, figureAt: glow.figureAt, figureColor: glow.figureColor, depth: uniform<Texture | null>(null), toWorld: uniform(new Matrix4()), stand: uniform(new Vector3()), mouth: uniform(new Vector4()), density: uniform(density), steps: uniform(36) }, { defines });
+  const haze = fullScreen(HAZE, { ...air, depth: uniform<Texture | null>(null), toWorld: uniform(new Matrix4()), stand: uniform(new Vector3()), mouth: uniform(new Vector4()), density: uniform(density), steps: uniform(36) }, { defines });
   await Promise.all([painter.compile([haze]), renderer.compileAsync(scene, camera)]);
   const pictures = [light.light, light.dir, light.air, ...(props?.textures ?? [])];
   for (const picture of pictures) {
@@ -124,12 +116,12 @@ export async function createRoom(def: SceneDef, { renderer, painter, camera, sur
   let paintTarget: WebGLRenderTarget | null = null;
 
   return {
-    def, scene, stone, haze, props, figure, way,
+    def, scene, stone, haze, props, way,
 
     /** Paints the words so they line up from one spot. Needed again after every change of window shape. */
     paint(aspect: number) {
       if (!def.headline) return;
-      const text = drawHeadline(def, def.headline, aspect), from = new PerspectiveCamera(fieldOfView(aspect), aspect, camera.near, camera.far);
+      const text = drawHeadline(def.headline, aspect), from = new PerspectiveCamera(fieldOfView(aspect), aspect, camera.near, camera.far);
       paint.paintMap.value?.dispose();
       paintTarget?.dispose();
       const map = new CanvasTexture(text);
@@ -158,8 +150,6 @@ export async function createRoom(def: SceneDef, { renderer, painter, camera, sur
     /** Puts everything where it is now. */
     update(moment: Moment) {
       stone.time.value = moment.clock;
-      figure.update(moment.clock, moment.body);
-      if (def.way.kind === "page") figure.apart.value = Math.min(1, Math.max(0, (moment.progress - APART[0]) / (APART[1] - APART[0])));
       props?.update(moment);
     },
 
@@ -169,7 +159,6 @@ export async function createRoom(def: SceneDef, { renderer, painter, camera, sur
       for (const mesh of [...lamps, rails]) mesh.dispose();
       haze.dispose();
       distances.dispose();
-      figure.dispose();
       props?.dispose();
       paint.paintMap.value?.dispose();
       paintTarget?.dispose();

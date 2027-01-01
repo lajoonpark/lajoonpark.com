@@ -10,15 +10,14 @@ export const DOOR: Twist = { from: -36, middle: -3.9, half: 3.6, deep: 1.3, fram
 /** Where that ends, and about how far in front of it you stop. */
 const END = DOOR.from - DOOR.deep * DOOR.frames + 0.01, REST = 4;
 /** How high the bridge to it is over the water, and where that starts. */
-const SILL = HALF + DOOR.middle - DOOR.half, START = -10.5, LAST = DOOR.from - DOOR.deep * DOOR.frames - 1;
+const SILL = HALF + DOOR.middle - DOOR.half, START = -10.5;
 
-/** The boat ties up at a bridge, and the figure walks on into a passage that turns as it goes. You go in after it, and it turns you too. */
+/** The boat comes to rest beside a bridge, which leads into a passage that turns as it goes, and turns you too. */
 export const door: SceneDef = {
   id: "door",
   size: { near: NEAR, far: DOOR.from },
   air: { nx: 32, ny: 32, nz: 104, min: [-9, -9, -63], max: [9, 9, 28] },
   water: { up: [0, 1, 0], level: -HALF, shine: 0.3, deep: 1, waves: 0.05 },
-  twist: DOOR,
 
   build({ box, crossing, doorstep, flight, gallery, glimmer, lamp, spiral }) {
     const m = gravity(0);
@@ -78,6 +77,5 @@ export const door: SceneDef = {
   way: { m: new Matrix4().makeRotationZ(Math.PI).setPosition(0, DOOR.middle, END), w: 2 * DOOR.half, h: 2 * DOOR.half, kind: "page" },
 
   boat: [{ at: 0.08, x: 0.6, z: 7, turn: -0.13 }, { at: 0.2, x: 2.3, z: -3, turn: -0.09 }, { at: 0.36, x: 2.6, z: -14.5, turn: 0 }],
-  route: { g: 0, pts: [[2.6, 0.95, -12.4], [1.35, 0.95, -12.9], [1.35, SILL, -12.9], [0, SILL, -16], [0, SILL, DOOR.from], [0, SILL, LAST]], marks: [[0.37, 0], [0.46, 2.6], [0.52, 3.2], [0.65, 3.98], [0.77, 4.45], [0.94, 5]] },
   views: [0.36, 0.65, 1],
 };

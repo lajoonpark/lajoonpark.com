@@ -1,6 +1,6 @@
 # lajoonpark.com
 
-A flooded concrete building that you scroll through. A figure made of letters walks ahead of you, from room to room, to an ordinary page at the end.
+A flooded concrete building that you scroll through. It ends at an ordinary page.
 
 - **Hall**: Lajoon Park
 - **Sienna**: a pool that is a giant record
@@ -24,7 +24,7 @@ npm run dev
 | `npm test` | Runs the unit tests |
 | `npm run e2e` | Runs the browser tests, in Chromium, Firefox and WebKit |
 | `npm run bake <room>` | Works out a room's light again. Needed after a wall or a light has moved |
-| `npm run stills [room]` | Takes the rooms' pictures again. `preview` takes the one for posts that link here, `walkers` the figure on the last page |
+| `npm run stills [room]` | Takes the rooms' pictures again. `preview` takes the one for posts that link here |
 | `npm run speed` | Scrolls through everything and measures every frame |
 
 Baking, pictures, speed and the browser tests need a real graphics chip. Their settings are for a Mac.
@@ -34,7 +34,7 @@ Add `?fps` to the address to see the frame rate.
 ## Where things are
 
 - `src/lib/words.ts` has every word, and `src/lib/site.ts` every link.
-- `src/building/scenes` has the rooms: their walls, lights and water, the camera's way through, and the figure's.
+- `src/building/scenes` has the rooms: their walls, lights and water, and the camera's way through.
 - `src/building/props` has what moves in them: rain, letters and the boat.
 - `src/assets/light` has the baked light, and `src/assets/stills` the pictures.
 

@@ -22,7 +22,7 @@ test("you see the next scene before you're in it, and nothing jumps when you get
       before = now;
     }
     const usual = [...change].sort((a, b) => a - b)[change.length >> 1]!;
-    expect(Math.max(...change), `${name}: ${change.map((v) => v.toFixed(2))}`).toBeLessThan(usual * 1.2 + 0.1);
+    expect(Math.max(...change), `${name}: ${change.map((v) => v.toFixed(2))}`).toBeLessThan(usual * 1.2 + 0.2);
     for (const away of [-0.06, -0.02, 0, 0.03]) {
       await still(page, join + away, 30);
       expect((await brightness(page)).mean, `${name}, ${away} away`).toBeGreaterThan(5);

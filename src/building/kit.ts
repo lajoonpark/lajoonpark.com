@@ -302,8 +302,8 @@ function createKit({ near: NEAR, far: FAR, hidden = [], bare }: SceneDef["size"]
   /** The inside of a bare room: its side walls, its ceiling, and the wall you come in through, which you never see. The rest is up to the scene. */
   function shell(half: number, high: number, texel = 0.08) {
     const m = gravity(0), long = NEAR - FAR, o = { texel, round: false };
-    rect(m, v3(half, 0, NEAR), neg(Z), Y, long, high, MAT.wall, o);
-    rect(m, v3(-half, 0, FAR), Z, Y, long, high, MAT.wall, o);
+    rect(m, v3(half, 0, FAR), Z, Y, long, high, MAT.wall, o);
+    rect(m, v3(-half, 0, NEAR), neg(Z), Y, long, high, MAT.wall, o);
     rect(m, v3(-half, high, FAR), X, Z, 2 * half, long, MAT.wall, o);
     rect(m, v3(half, 0, NEAR), neg(X), Y, 2 * half, high, MAT.wall, { texel: 0.25, round: false });
   }
